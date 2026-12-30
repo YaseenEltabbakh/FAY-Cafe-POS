@@ -319,7 +319,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 .status-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--green); }
 .status-dot.busy { background: var(--red); }
 
-.cart-actions-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.cart-actions-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
 
 .cart-items {
   flex: 1;
@@ -596,7 +596,16 @@ table.data-table tr:hover td { background: #f0f7f7; }
   line-height: 1.5;
   direction: rtl;
 }
-.receipt-paper.w58 { max-width: 225px; font-size: 11px; padding: 10px 8px; }
+.receipt-paper.w58 { max-width: 210px; font-size: 10px; padding: 8px 6px; }
+.receipt-paper.w58 .r-meta-grid { font-size: 9.5px; gap: 1px 4px; }
+.receipt-paper.w58 .r-items-ltr { font-size: 9.5px; table-layout: fixed; }
+.receipt-paper.w58 .r-items-ltr th, .receipt-paper.w58 .r-items-ltr td { padding: 2px 1px; word-wrap: break-word; }
+.receipt-paper.w58 .r-items-ltr th.c-qty, .receipt-paper.w58 .r-items-ltr td.c-qty { width: 22px; }
+.receipt-paper.w58 .r-items-ltr th.c-num, .receipt-paper.w58 .r-items-ltr td.c-num { width: 38px; }
+.receipt-paper.w58 .r-totals-ltr { font-size: 10.5px; }
+.receipt-paper.w58 .r-tot-row.r-grand { font-size: 13px; }
+.receipt-paper.w58 .r-z-box-row .val-box { min-width: 68px; font-size: 10px; }
+.receipt-paper.w58 .r-z-final-row { font-size: 11.5px; }
 .r-center { text-align: center; }
 .r-bold { font-weight: 800; }
 .r-title { font-size: 18px; font-weight: 900; letter-spacing: 0.5px; }
@@ -683,37 +692,11 @@ table.data-table tr:hover td { background: #f0f7f7; }
 /* Print Area */
 #printArea { display: none; }
 @media print {
-  @page { size: auto; margin: 0mm; }
-  html, body {
-    height: auto !important;
-    min-height: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    background: #fff !important;
-    overflow: visible !important;
-  }
-  body > *:not(#printArea) {
-    display: none !important;
-  }
-  #printArea {
-    display: block !important;
-    position: static !important;
-    width: 100% !important; max-width: var(--receipt-width, 72mm) !important;
-    margin: 0 auto !important;
-    padding: 2mm 2mm 3mm 2mm !important;
-    background: #fff !important;
-    color: #000 !important;
-    page-break-inside: avoid;
-  }
-  #printArea img { max-width: 100%; height: auto; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  #printArea .receipt-paper {
-    border: none !important;
-    box-shadow: none !important;
-    max-width: 100% !important;
-    width: 100% !important;
-    padding: 0 !important;
-    margin: 0 !important;
-  }
+  @page { margin: 0; }
+  html, body { height: auto !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
+  body > *:not(#printArea) { display: none !important; }
+  #printArea { display: block !important; width: 48mm !important; max-width: 100% !important; margin: 0 !important; padding: 1mm 1.5mm 3mm !important; background: #fff !important; color: #000 !important; }
+  #printArea .receipt-paper { border: none !important; box-shadow: none !important; width: 100% !important; max-width: 100% !important; padding: 0 !important; margin: 0 !important; }
 }
 
 /* Split Check list */
@@ -801,7 +784,6 @@ table.data-table tr:hover td { background: #f0f7f7; }
             <div class="cart-actions-row">
               <button class="btn btn-ghost btn-sm" id="btnTransfer">🔄 تحويل</button>
               <button class="btn btn-ghost btn-sm" id="btnSplit">✂️ تقسيم</button>
-              <button class="btn btn-ghost btn-sm" id="btnBarTicket">🍹 بون بار</button>
             </div>
           </div>
 
@@ -1293,7 +1275,7 @@ const PERM_DEFS = [
   { key: "take_order",      label: "تسجيل وتعديل الأوردرات" },
   { key: "transfer_table",  label: "تحويل ودمج الترابيزات" },
   { key: "split_check",     label: "تقسيم الشيك" },
-  { key: "print_check",     label: "طباعة شيك وبون بار (مرة واحدة)" },
+  { key: "print_check",     label: "طباعة شيك (مرة واحدة)" },
   { key: "reprint_check",   label: "إعادة طباعة الشيك أكثر من مرة" },
   { key: "checkout",        label: "تحصيل الدفع وتقفيل الفاتورة" },
   { key: "apply_discount",  label: "عمل خصم على الطلب" },
@@ -1349,7 +1331,7 @@ const DEFAULT_SETTINGS = {
   cafeSub: "شكراً لزيارتكم — الإسكندرية",
   feedbackUrl: "https://yaseeneltabbakh.github.io/FAY-Cafe-POS/feedback.html",
   footer: "نتمنى لكم وقتاً سعيداً في FAY Cafe",
-  paperWidth: "80",
+  paperWidth: "58",
   servicePct: 0,
   taxPct: 0,
   directPrint: false
@@ -2428,31 +2410,6 @@ function buildCustomerReceiptHtml(o) {
   </div>`;
 }
 
-function buildBarTicketHtml(tableName, items) {
-  const wClass = state.settings.paperWidth === "58" ? "w58" : "";
-  return `
-  <div class="receipt-paper ${wClass}">
-    <div class="r-center">
-      <div class="r-bold" style="font-size:16px;">بون تحضير للبار</div>
-      <div class="r-bold" style="font-size:15px;">${esc(tableName)}</div>
-      <div style="font-size:11px;">${fmtDateTime(new Date().toISOString())} — ${esc(currentUser.name)}</div>
-    </div>
-    <div class="r-hr"></div>
-    <table class="r-items">
-      <thead><tr><th>الصنف</th><th style="text-align:left;">الكمية</th></tr></thead>
-      <tbody>
-        ${items.map(it => `
-          <tr>
-            <td style="font-weight:700;">${esc(it.name)}${it.note ? `<div style="font-size:11px;font-weight:800;">★ ${esc(it.note)}</div>` : ""}</td>
-            <td style="font-weight:900;font-size:14px;">${it.qty}</td>
-          </tr>
-        `).join("")}
-      </tbody>
-    </table>
-    <div class="r-hr"></div>
-  </div>`;
-}
-
 function buildZReportHtml(shift) {
   const st = calcShiftStats(shift);
   const wClass = state.settings.paperWidth === "58" ? "w58" : "";
@@ -2545,14 +2502,119 @@ function buildZReportHtml(shift) {
 }
 
 function triggerDirectPrint(receiptHtml) {
-  document.documentElement.style.setProperty("--receipt-width", state.settings.paperWidth === "58" ? "56mm" : "78mm");
-  document.getElementById("printArea").innerHTML = receiptHtml;
+  const is58 = state.settings.paperWidth === "58";
+  const pageW = is58 ? "58mm" : "80mm";
+  const bodyW = is58 ? "48mm" : "72mm";
+  const docHtml = `<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<style>
+  @page { size: ${pageW} auto; margin: 0mm; }
+  * { box-sizing: border-box; }
+  html, body {
+    width: ${bodyW};
+    max-width: ${bodyW};
+    margin: 0;
+    padding: 1.5mm 1.5mm 4mm 1.5mm;
+    background: #fff;
+    color: #000;
+    font-family: Tahoma, Arial, sans-serif;
+    font-size: ${is58 ? "9.5px" : "11.5px"};
+    line-height: 1.35;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .receipt-paper, .receipt-paper.w58 {
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    border: none;
+    box-shadow: none;
+    background: #fff;
+    color: #000;
+  }
+  img { max-width: 100%; height: auto; display: block; margin: 0 auto 3px; }
+  .r-center { text-align: center; }
+  .r-bold { font-weight: 800; }
+  .r-hr { border-top: 1px dashed #000; margin: 4px 0; }
+  .r-solid-hr { border-top: 1.3px solid #000; margin: 4px 0; }
+  .r-check { direction: ltr; text-align: left; font-family: Tahoma, Arial, sans-serif; }
+  .r-meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 4px; font-size: ${is58 ? "9px" : "11px"}; }
+  .r-meta-grid .r-meta-r { text-align: right; }
+  .r-items-ltr { width: 100%; border-collapse: collapse; direction: ltr; table-layout: fixed; font-size: ${is58 ? "9px" : "11px"}; }
+  .r-items-ltr th { padding: 2px 1px; border-bottom: 1.1px solid #000; font-weight: 700; text-align: left; }
+  .r-items-ltr th.c-qty, .r-items-ltr td.c-qty { text-align: center; width: ${is58 ? "22px" : "34px"}; }
+  .r-items-ltr th.c-num, .r-items-ltr td.c-num { text-align: right; white-space: nowrap; width: ${is58 ? "38px" : "52px"}; }
+  .r-items-ltr td { padding: 2.5px 1px; vertical-align: top; border-bottom: 1px dotted #999; text-align: left; word-wrap: break-word; overflow-wrap: anywhere; }
+  .r-items-ltr td.c-item { direction: rtl; text-align: left; font-weight: 700; }
+  .r-totals-ltr { direction: ltr; margin-top: 3px; font-size: ${is58 ? "10px" : "12px"}; }
+  .r-tot-row { display: flex; justify-content: space-between; align-items: center; padding: 1.5px 0; }
+  .r-tot-row.r-grand { font-size: ${is58 ? "12.5px" : "14.5px"}; font-weight: 900; padding-top: 3px; }
+  .r-zrep { direction: rtl; text-align: right; font-family: Tahoma, Arial, sans-serif; font-size: ${is58 ? "9.5px" : "11px"}; line-height: 1.4; }
+  .r-z-head-title { text-align: center; font-size: ${is58 ? "11.5px" : "13.5px"}; font-weight: 900; margin: 2px 0 3px; }
+  .r-z-date-row { display: flex; justify-content: space-between; align-items: center; font-size: ${is58 ? "9px" : "11px"}; font-weight: 700; margin-bottom: 4px; }
+  .r-z-date-row .en-dt { direction: ltr; unicode-bidi: embed; }
+  .r-z-outer { border: 1.4px solid #000; padding: 4px; margin-bottom: 6px; }
+  .r-z-shift-title { text-align: center; font-size: ${is58 ? "12px" : "14px"}; font-weight: 900; margin-bottom: 4px; }
+  .r-z-staff-box { border: 1.2px solid #000; text-align: center; font-size: ${is58 ? "10.5px" : "12.5px"}; font-weight: 900; padding: 2px 4px; margin: 4px 0 3px; }
+  .r-z-row { display: flex; justify-content: space-between; align-items: center; gap: 4px; padding: 1px 1px; border-bottom: 1px dotted #999; }
+  .r-z-row:last-child { border-bottom: none; }
+  .r-z-row .val { direction: ltr; font-weight: 700; white-space: nowrap; }
+  .r-z-box-row { display: flex; justify-content: space-between; align-items: center; gap: 4px; margin: 3px 0; font-weight: 800; }
+  .r-z-box-row .lbl { flex: 1; text-align: center; font-size: ${is58 ? "9px" : "11px"}; }
+  .r-z-box-row .val-box { border: 1.2px solid #000; min-width: ${is58 ? "64px" : "88px"}; text-align: center; padding: 1.5px 4px; direction: ltr; font-weight: 900; }
+  .r-z-stars { text-align: center; margin: 4px 0 3px; font-size: 9px; overflow: hidden; white-space: nowrap; }
+  .r-z-final-row { display: flex; justify-content: space-between; align-items: center; font-size: ${is58 ? "11px" : "13px"}; font-weight: 900; padding: 1.5px 1px; }
+  .r-z-final-row .val { direction: ltr; }
+</style>
+</head>
+<body>${receiptHtml}</body>
+</html>`;
   try {
-    window.print();
+    let frame = document.getElementById("fayPrintFrame");
+    if (frame) frame.remove();
+    frame = document.createElement("iframe");
+    frame.id = "fayPrintFrame";
+    frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;";
+    document.body.appendChild(frame);
+    const fdoc = frame.contentWindow.document;
+    fdoc.open();
+    fdoc.write(docHtml);
+    fdoc.close();
+    const doPrint = () => {
+      try {
+        frame.contentWindow.focus();
+        frame.contentWindow.print();
+      } catch (err) {
+        document.getElementById("printArea").innerHTML = receiptHtml;
+        window.print();
+      }
+    };
+    const imgs = Array.from(fdoc.images || []);
+    if (!imgs.length) {
+      setTimeout(doPrint, 80);
+    } else {
+      let printed = false;
+      const fire = () => { if (!printed) { printed = true; doPrint(); } };
+      let left = imgs.length;
+      imgs.forEach(img => {
+        if (img.complete) { left--; if (left <= 0) setTimeout(fire, 60); }
+        else {
+          img.onload = img.onerror = () => { left--; if (left <= 0) setTimeout(fire, 60); };
+        }
+      });
+      if (left <= 0) setTimeout(fire, 60);
+      setTimeout(fire, 1200);
+    }
     return true;
   } catch (e) {
-    toast("تعذر إرسال الطباعة مباشرة في هذا العرض", "err");
-    return false;
+    document.getElementById("printArea").innerHTML = receiptHtml;
+    try { window.print(); return true; } catch (err) {
+      toast("تعذر إرسال الطباعة مباشرة في هذا العرض", "err");
+      return false;
+    }
   }
 }
 
@@ -2593,13 +2655,6 @@ document.getElementById("btnPrintDraft").addEventListener("click", () => {
     isDraft: true
   }));
   toast("تم إرسال الشيك للطباعة (نسخة واحدة)", "ok");
-});
-
-document.getElementById("btnBarTicket").addEventListener("click", () => {
-  if (!requirePerm("print_check")) return;
-  const ord = state.activeOrders[activeTableId];
-  if (!ord || !ord.items.length) return toast("الطلب فارغ", "err");
-  showReceiptPreview(buildBarTicketHtml(getTableName(activeTableId), ord.items));
 });
 
 /* TABLES VIEW */

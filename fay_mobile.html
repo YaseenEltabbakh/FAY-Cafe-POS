@@ -495,10 +495,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
       <div class="card" id="mCartSummary">
         <div class="sum-row"><span>المجموع الفرعي</span><strong id="mSub">0 ج</strong></div>
         <div class="sum-row total"><span>الإجمالي</span><span id="mTot">0 ج</span></div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
-          <button class="btn btn-dark" id="mBtnBar">🍹 بون بار</button>
-          <button class="btn btn-red" id="mBtnCheck">🖨️ طباعة شيك</button>
-        </div>
+        <button class="btn btn-red btn-block" style="margin-top:10px;" id="mBtnCheck">🖨️ طباعة شيك</button>
         <button class="btn btn-green btn-block" style="margin-top:8px;padding:13px;font-size:15px;" id="mBtnPay">💰 دفع وتقفيل</button>
       </div>
     </section>
@@ -638,7 +635,7 @@ function initState() {
     menu: JSON.parse(JSON.stringify(DEFAULT_MENU)),
     users: JSON.parse(JSON.stringify(DEFAULT_USERS)),
     perms: JSON.parse(JSON.stringify(DEFAULT_PERMS)),
-    settings: { cafeName:"FAY Cafe", cafeSub:"الإسكندرية", footer:"نتمنى لكم وقتاً سعيداً", feedbackUrl:"https://yaseeneltabbakh.github.io/FAY-Cafe-POS/feedback.html", paperWidth:"80", servicePct:0, taxPct:0, directPrint:false },
+    settings: { cafeName:"FAY Cafe", cafeSub:"الإسكندرية", footer:"نتمنى لكم وقتاً سعيداً", feedbackUrl:"https://yaseeneltabbakh.github.io/FAY-Cafe-POS/feedback.html", paperWidth:"58", servicePct:0, taxPct:0, directPrint:false },
     tables: JSON.parse(JSON.stringify(DEFAULT_TABLES)),
     inventory: [], inventoryLogs: [], recipes: {},
     activeOrders: {}, orders: [],
@@ -966,12 +963,6 @@ document.getElementById("mBtnSplit").addEventListener("click", ()=>{
   });
 });
 
-document.getElementById("mBtnBar").addEventListener("click", ()=>{
-  const ord = state.activeOrders[activeTableId];
-  if (!ord || !ord.items.length) return toast("الطلب فارغ", true);
-  printReceipt(buildReceiptHtml({ orderNo:"BAR", tableName:tblName(activeTableId), items:ord.items, total:0, isBar:true }));
-});
-
 document.getElementById("mBtnCheck").addEventListener("click", ()=>{
   const ord = state.activeOrders[activeTableId];
   if (!ord || !ord.items.length) return toast("الطلب فارغ", true);
@@ -1034,16 +1025,6 @@ function fmtReceiptTable(name) {
   return /^Table\s+(\d+)$/i.test(s) ? "Table No . " + s.match(/\d+/)[0] : s;
 }
 function buildReceiptHtml(o) {
-  if (o.isBar) {
-    return `<div class="receipt-paper">
-      <div class="r-center"><strong>بون تحضير للبار</strong><div style="font-size:14px;font-weight:900;">${esc(o.tableName)}</div>
-      <div style="font-size:11px;direction:ltr;">${fmtDateTime(o.createdAt||new Date().toISOString())}</div></div>
-      <div class="r-hr"></div>
-      <table class="r-items"><thead><tr><th>الصنف</th><th style="text-align:left;">كمية</th></tr></thead><tbody>
-        ${(o.items||[]).map(i=>`<tr><td>${esc(i.name)}${i.note?`<div style="font-size:10px;">★ ${esc(i.note)}</div>`:""}</td><td><strong>${i.qty}</strong></td></tr>`).join("")}
-      </tbody></table>
-    </div>`;
-  }
   const sub = o.subtotal !== undefined ? Number(o.subtotal) : (o.items||[]).reduce((s,i)=>s+Number(i.price)*Number(i.qty),0);
   const discAmt = Number(o.discountAmt || 0);
   const discPct = sub > 0 ? (discAmt / sub) * 100 : 0;
@@ -1084,18 +1065,80 @@ function buildReceiptHtml(o) {
   </div>`;
 }
 
+function triggerMobilePrint(html) {
+  const is58 = (state.settings.paperWidth || "58") === "58";
+  const pageW = is58 ? "58mm" : "80mm";
+  const bodyW = is58 ? "48mm" : "72mm";
+  const docHtml = `<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<style>
+  @page { size: ${pageW} auto; margin: 0mm; }
+  * { box-sizing: border-box; }
+  html, body { width: ${bodyW}; max-width: ${bodyW}; margin: 0; padding: 1.5mm 1.5mm 4mm 1.5mm; background: #fff; color: #000; font-family: Tahoma, Arial, sans-serif; font-size: ${is58 ? "9.5px" : "11.5px"}; line-height: 1.35; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .receipt-paper { width: 100%; max-width: 100%; margin: 0; padding: 0; border: none; box-shadow: none; background: #fff; color: #000; }
+  img { max-width: 100%; height: auto; display: block; margin: 0 auto 3px; }
+  .r-center { text-align: center; }
+  .r-solid-hr { border-top: 1.3px solid #000; margin: 4px 0; }
+  .r-check { direction: ltr; text-align: left; }
+  .r-meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 4px; font-size: ${is58 ? "9px" : "11px"}; }
+  .r-meta-grid .r-meta-r { text-align: right; }
+  .r-items-ltr { width: 100%; border-collapse: collapse; direction: ltr; table-layout: fixed; font-size: ${is58 ? "9px" : "11px"}; }
+  .r-items-ltr th { padding: 2px 1px; border-bottom: 1.1px solid #000; font-weight: 700; text-align: left; }
+  .r-items-ltr th.c-qty, .r-items-ltr td.c-qty { text-align: center; width: ${is58 ? "22px" : "34px"}; }
+  .r-items-ltr th.c-num, .r-items-ltr td.c-num { text-align: right; white-space: nowrap; width: ${is58 ? "38px" : "52px"}; }
+  .r-items-ltr td { padding: 2.5px 1px; vertical-align: top; border-bottom: 1px dotted #999; text-align: left; word-wrap: break-word; overflow-wrap: anywhere; }
+  .r-items-ltr td.c-item { direction: rtl; text-align: left; font-weight: 700; }
+  .r-totals-ltr { direction: ltr; margin-top: 3px; font-size: ${is58 ? "10px" : "12px"}; }
+  .r-tot-row { display: flex; justify-content: space-between; align-items: center; padding: 1.5px 0; }
+  .r-tot-row.r-grand { font-size: ${is58 ? "12.5px" : "14.5px"}; font-weight: 900; padding-top: 3px; }
+</style>
+</head>
+<body>${html}</body>
+</html>`;
+  try {
+    let frame = document.getElementById("fayPrintFrame");
+    if (frame) frame.remove();
+    frame = document.createElement("iframe");
+    frame.id = "fayPrintFrame";
+    frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;";
+    document.body.appendChild(frame);
+    const fdoc = frame.contentWindow.document;
+    fdoc.open(); fdoc.write(docHtml); fdoc.close();
+    const doPrint = () => {
+      try { frame.contentWindow.focus(); frame.contentWindow.print(); }
+      catch (e) { document.getElementById("printArea").innerHTML = html; window.print(); }
+    };
+    const imgs = Array.from(fdoc.images || []);
+    if (!imgs.length) { setTimeout(doPrint, 80); }
+    else {
+      let printed = false;
+      const fire = () => { if (!printed) { printed = true; doPrint(); } };
+      let left = imgs.length;
+      imgs.forEach(img => {
+        if (img.complete) { left--; if (left <= 0) setTimeout(fire, 60); }
+        else { img.onload = img.onerror = () => { left--; if (left <= 0) setTimeout(fire, 60); }; }
+      });
+      if (left <= 0) setTimeout(fire, 60);
+      setTimeout(fire, 1200);
+    }
+  } catch (e) {
+    document.getElementById("printArea").innerHTML = html;
+    try { window.print(); } catch (err) {}
+  }
+}
+
 function printReceipt(html) {
   if (state.settings.directPrint === true) {
-    document.getElementById("printArea").innerHTML = html;
-    try { window.print(); } catch (e) {}
+    triggerMobilePrint(html);
     return;
   }
   openSheet("معاينة الشيك قبل الطباعة", `<div style="padding:4px 0 8px;">${html}</div>`,
     `<button class="btn btn-ghost" onclick="closeSheet()">إغلاق</button>
      <button class="btn btn-primary" id="mobDoPrintBtn">🖨️ طباعة / حفظ PDF</button>`);
   document.getElementById("mobDoPrintBtn").addEventListener("click", () => {
-    document.getElementById("printArea").innerHTML = html;
-    try { window.print(); } catch (e) {}
+    triggerMobilePrint(html);
   });
 }
 
