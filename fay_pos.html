@@ -683,28 +683,36 @@ table.data-table tr:hover td { background: #f0f7f7; }
 /* Print Area */
 #printArea { display: none; }
 @media print {
-  @page { margin: 0; }
-  body * { visibility: hidden !important; }
-  #printArea, #printArea * { visibility: visible !important; }
+  @page { size: auto; margin: 0mm; }
+  html, body {
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    overflow: visible !important;
+  }
+  body > *:not(#printArea) {
+    display: none !important;
+  }
   #printArea {
     display: block !important;
-    position: absolute;
-    top: 0;
-    right: 0;
-    left: 0;
-    margin: 0 auto;
-    padding: 4mm;
-    background: #fff;
-    color: #000;
+    position: static !important;
+    width: 100% !important; max-width: var(--receipt-width, 72mm) !important;
+    margin: 0 auto !important;
+    padding: 2mm 2mm 3mm 2mm !important;
+    background: #fff !important;
+    color: #000 !important;
+    page-break-inside: avoid;
   }
   #printArea img { max-width: 100%; height: auto; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   #printArea .receipt-paper {
     border: none !important;
     box-shadow: none !important;
     max-width: 100% !important;
-    width: var(--receipt-width) !important;
+    width: 100% !important;
     padding: 0 !important;
-    margin: 0 auto !important;
+    margin: 0 !important;
   }
 }
 

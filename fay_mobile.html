@@ -413,12 +413,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 
 #printArea { display: none; }
 @media print {
-  @page { margin: 0; }
-  body * { visibility: hidden !important; }
-  #printArea, #printArea * { visibility: visible !important; }
-  #printArea { display: block !important; position: absolute; top: 0; left: 0; right: 0; padding: 4mm; background: #fff; }
-  #printArea img { max-width: 100%; height: auto; }
-  #printArea .receipt-paper { border: none !important; box-shadow: none !important; max-width: 100% !important; width: 78mm !important; padding: 0 !important; }
+  @page { size: auto; margin: 0mm; }
+  html, body { height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; background: #fff !important; overflow: visible !important; }
+  body > *:not(#printArea) { display: none !important; }
+  #printArea { display: block !important; position: static !important; width: 100% !important; max-width: 72mm !important; margin: 0 auto !important; padding: 2mm 2mm 3mm 2mm !important; background: #fff !important; color: #000 !important; page-break-inside: avoid; }
+  #printArea img { max-width: 100%; height: auto; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #printArea .receipt-paper { border: none !important; box-shadow: none !important; max-width: 100% !important; width: 100% !important; padding: 0 !important; margin: 0 !important; }
 }
 </style>
 </head>
