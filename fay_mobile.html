@@ -423,9 +423,14 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
   @page { size: auto; margin: 0mm; }
   html, body { height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; background: #fff !important; overflow: visible !important; }
   body > *:not(#printArea) { display: none !important; }
-  #printArea { display: block !important; position: static !important; width: 100% !important; max-width: 72mm !important; margin: 0 auto !important; padding: 2mm 2mm 3mm 2mm !important; background: #fff !important; color: #000 !important; page-break-inside: avoid; }
+  #printArea { display: block !important; position: static !important; width: 100% !important; max-width: 100% !important; margin: 0 !important; padding: 0 !important; background: #fff !important; color: #000 !important; page-break-inside: avoid; }
   #printArea img { max-width: 100%; height: auto; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   #printArea .receipt-paper { border: none !important; box-shadow: none !important; max-width: 100% !important; width: 100% !important; padding: 0 !important; margin: 0 !important; }
+  #printArea .r-meta-grid { grid-template-columns: auto auto !important; justify-content: space-between !important; gap: 1px 4px !important; }
+  #printArea .r-meta-grid > div { white-space: nowrap !important; }
+  #printArea .r-items-clean { border-top: 1.4px solid #000 !important; width: 100% !important; table-layout: fixed !important; }
+  #printArea .r-items-clean th { border-bottom: none !important; padding: 3px 1px 2px !important; font-weight: 600 !important; }
+  #printArea .r-items-clean td { border-bottom: none !important; padding: 2px 1px !important; font-weight: 500 !important; }
 }
 </style>
 </head>
@@ -1075,73 +1080,20 @@ function buildReceiptHtml(o) {
 }
 
 function triggerMobilePrint(html) {
-  const is58 = (state.settings.paperWidth || "58") === "58";
-  const bodyW = is58 ? "52mm" : "74mm";
-  const pageW = is58 ? "58mm" : "80mm";
-  const docHtml = `<!DOCTYPE html>
-<html lang="ar">
-<head>
-<meta charset="UTF-8">
-<title>FAY Receipt</title>
-<style>
-  @page { size: ${pageW} auto; margin: 0mm; }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; background: #fff; color: #000; font-family: Tahoma, Arial, sans-serif; font-size: ${is58 ? "11px" : "12.5px"}; font-weight: 600; line-height: 1.38; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .no-print { background: #008582; color: #fff; padding: 8px; display: flex; gap: 8px; justify-content: center; position: sticky; top: 0; }
-  .no-print button { border: 0; border-radius: 6px; padding: 6px 14px; font-weight: 800; cursor: pointer; }
-  .no-print .p-btn { background: #fff; color: #004d4b; }
-  .no-print .c-btn { background: rgba(255,255,255,0.2); color: #fff; }
-  .wrap { width: 100%; max-width: ${bodyW}; margin: 0 auto; padding: 0; }
-  .receipt-paper { width: 100%; max-width: 100%; margin: 0; padding: 0; border: none; box-shadow: none; background: #fff; color: #000; }
-  img { max-width: 100%; height: auto; display: block; margin: 0 auto 3px; }
-  .r-center { text-align: center; }
-  .r-solid-hr { border-top: 1.8px solid #000; margin: 4px 0; }
-  .r-check { direction: ltr; text-align: left; color: #000; }
-  .r-meta-grid { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 1px 4px; font-size: ${is58 ? "10px" : "11.5px"}; font-weight: 700; }
-  .r-meta-grid > div { white-space: nowrap; }
-  .r-meta-grid .r-meta-r { text-align: right; }
-  .r-items-ltr { width: 100%; border-collapse: collapse; direction: ltr; table-layout: fixed; font-size: ${is58 ? "10px" : "11.5px"}; }
-  .r-items-ltr th { padding: 3px 1px 2px; border-bottom: none; font-weight: 600; text-align: left; }
-  .r-items-ltr th.c-qty, .r-items-ltr td.c-qty { text-align: center; width: ${is58 ? "24px" : "36px"}; }
-  .r-items-ltr th.c-num, .r-items-ltr td.c-num { text-align: right; white-space: nowrap; width: ${is58 ? "40px" : "56px"}; }
-  .r-items-ltr td { padding: 2px 1px; vertical-align: top; border-bottom: none; text-align: left; word-wrap: break-word; overflow-wrap: anywhere; font-weight: 500; }
-  .r-items-ltr td.c-item { direction: rtl; text-align: left; font-weight: 500; }
-  .r-totals-ltr { direction: ltr; margin-top: 3px; font-size: ${is58 ? "11px" : "12.5px"}; font-weight: 700; }
-  .r-tot-row { display: flex; justify-content: space-between; align-items: center; padding: 1.5px 0; }
-  .r-tot-row.r-grand { font-size: ${is58 ? "14px" : "15.5px"}; font-weight: 900; padding-top: 3px; }
-  @media print { @page { margin: 0mm; } html, body { width: 100% !important; margin: 0 !important; padding: 0 !important; } .no-print { display: none !important; } .wrap { width: 100% !important; max-width: 100% !important; margin: 0 !important; padding: 0 !important; } }
-</style>
-</head>
-<body>
-  <div class="no-print">
-    <button class="p-btn" onclick="window.print()">🖨️ طباعة</button>
-    <button class="c-btn" onclick="window.close()">إغلاق</button>
-  </div>
-  <div class="wrap">${html}</div>
-</body>
-</html>`;
-  try {
-    const win = window.open("", "_blank", "width=340,height=640,scrollbars=yes,resizable=yes");
-    if (win) {
-      win.document.open(); win.document.write(docHtml); win.document.close();
-      let printed = false;
-      const fire = () => { if (!printed) { printed = true; try { win.onafterprint = () => { try { win.close(); } catch (_) {} }; win.focus(); win.print(); } catch (e) {} } };
-      const imgs = Array.from(win.document.images || []);
-      if (!imgs.length) win.setTimeout(fire, 150);
-      else {
-        let left = imgs.length;
-        imgs.forEach(img => {
-          if (img.complete) { left--; if (left <= 0) win.setTimeout(fire, 140); }
-          else { img.onload = img.onerror = () => { left--; if (left <= 0) win.setTimeout(fire, 140); }; }
-        });
-        if (left <= 0) win.setTimeout(fire, 140);
-        win.setTimeout(fire, 1800);
-      }
-      return;
-    }
-  } catch (e) {}
-  document.getElementById("printArea").innerHTML = html;
-  try { window.print(); } catch (err) {}
+  const area = document.getElementById("printArea");
+  area.innerHTML = html;
+  const doPrint = () => { try { window.print(); } catch (err) {} };
+  const imgs = Array.from(area.querySelectorAll("img"));
+  if (!imgs.length) { setTimeout(doPrint, 60); return; }
+  let fired = false;
+  const fire = () => { if (!fired) { fired = true; doPrint(); } };
+  let left = imgs.length;
+  imgs.forEach(img => {
+    if (img.complete) { left--; if (left <= 0) setTimeout(fire, 60); }
+    else { img.onload = img.onerror = () => { left--; if (left <= 0) setTimeout(fire, 60); }; }
+  });
+  if (left <= 0) setTimeout(fire, 60);
+  setTimeout(fire, 1500);
 }
 
 function printReceipt(html) {
