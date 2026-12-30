@@ -3967,9 +3967,8 @@ function startRemotePrintListener() {
       const d = doc.data() || {};
       if ((d.cafeId || "fay_cafe_main") !== cloudCafeId) return;
       handledPrintJobs.add(doc.id);
-      // Mark as printed immediately to avoid double-printing across refreshes
-      const age = now - Number(d.createdAt || now);
-      if (age > 10 * 60 * 1000 || !d.order || !Array.isArray(d.order.items) || !d.order.items.length) {
+      // Never reject jobs by device clock diff (cashier PC clock may differ from phone clock)
+      if (!d.order || !Array.isArray(d.order.items) || !d.order.items.length) {
         doc.ref.update({ status: "expired", processedAt: now }).catch(() => {});
         return;
       }
