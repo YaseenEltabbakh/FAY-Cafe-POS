@@ -571,7 +571,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
     <button class="b-btn" data-v="menu"><span class="ico">☕</span><span>المنيو</span></button>
     <button class="b-btn" data-v="cart"><span class="ico">🧾</span><span>الطلب</span><span class="badge" id="navCartBadge" style="display:none;">0</span></button>
     <button class="b-btn" data-v="live" id="navLiveBtn"><span class="ico">📊</span><span>مباشر</span></button>
-    <button class="b-btn" data-v="account"><span class="ico">👤</span><span>حسابي</span></button>
+    <button class="b-btn" data-v="account" id="navAccountBtn"><span class="ico">👤</span><span>حسابي</span></button>
   </nav>
 </div>
 
@@ -810,6 +810,9 @@ function promptPickTable(nextView) {
 }
 
 function goView(v) {
+  if (v === "account" && currentUser.role !== "owner") {
+    return toast("متاح لصاحب المكان فقط", true);
+  }
   if ((v === "cart" || v === "menu") && !activeTableId) {
     promptPickTable(v);
     return;
@@ -836,6 +839,8 @@ function renderAll() {
   badge.style.display = tot.count > 0 ? "grid" : "none";
   badge.textContent = tot.count;
 
+  const navAcc = document.getElementById("navAccountBtn");
+  if (navAcc) navAcc.style.display = (currentUser.role === "owner") ? "flex" : "none";
   renderTables(); renderMenu(); renderCart(); renderLive(); renderAccount();
 }
 
@@ -853,7 +858,7 @@ function renderTables() {
     const card = document.createElement("button");
     card.className = "t-card " + cls;
     card.innerHTML = `<div class="t-top"><span class="t-name">${esc(t.name)}</span>${pill}</div>
-      <div class="t-meta">${busy ? `${tot.count} صنف • ${fmtTime(ord.openedAt)}` : "لا يوجد طلب"}</div>
+      <div class="t-meta">${busy ? `${tot.count} صنف • ${fmtTime(ord.openedAt)}<br>👤 ${esc(ord.openedBy || "-")}` : "لا يوجد طلب"}</div>
       <div class="t-total">${busy ? money(tot.total) : "—"}</div>`;
     card.addEventListener("click", () => {
       if (busy) peekTable(t, ord, tot, chk);
@@ -878,7 +883,7 @@ function peekTable(t, ord, tot, chk) {
   `);
   const pp = document.getElementById("pkPrint");
   if (pp) pp.addEventListener("click", ()=>{
-    const jobOrder = { orderNo:"شيك", tableName:t.name, createdAt:new Date().toISOString(), cashier:currentUser.name, servedBy:currentUser.name, items:ord.items, subtotal:tot.subtotal!==undefined?tot.subtotal:tot.total, discountAmt:tot.discountAmt||0, serviceAmt:tot.serviceAmt||0, taxAmt:tot.taxAmt||0, total:tot.total, paymentMethod:"غير مدفوع بعد", isDraft:true };
+    const jobOrder = { orderNo:"شيك", tableName:t.name, createdAt:new Date().toISOString(), openedBy:(ord.openedBy||currentUser.name), servedBy:(ord.openedBy||currentUser.name), closedBy:currentUser.name, cashier:currentUser.name, servedBy:currentUser.name, items:ord.items, subtotal:tot.subtotal!==undefined?tot.subtotal:tot.total, discountAmt:tot.discountAmt||0, serviceAmt:tot.serviceAmt||0, taxAmt:tot.taxAmt||0, total:tot.total, paymentMethod:"غير مدفوع بعد", isDraft:true };
     ord.checkPrinted = true; saveState(); closeSheet(); renderAll();
     sendPrintToCashier(jobOrder);
   });
@@ -892,7 +897,7 @@ function renderMenu() {
   const mtEl = document.getElementById("menuTblName"); mtEl.textContent = tblName(activeTableId); mtEl.style.color = activeTableId ? "" : "#c0392b";
   const crumbs = document.getElementById("mCrumbs");
   const stage = document.getElementById("mMenuStage");
-  const cats = [...new Set(state.menu.map(m=>m.category))];
+  const cats = [...new Set([...state.menu.map(m=>m.category), ...(state.customCategories||[])].filter(Boolean))];
   const q = searchQ.trim().toLowerCase();
 
   if (q) {
@@ -1003,13 +1008,56 @@ function renderCart() {
 document.getElementById("mBtnTransfer").addEventListener("click", ()=>{
   const ord = state.activeOrders[activeTableId];
   if (!ord || !ord.items.length) return toast("الطلب فارغ", true);
+  if (ord.checkPrinted) return toast("لا يمكن التحويل بعد طباعة الشيك", true);
   const targets = state.tables.filter(t=>t.id!==activeTableId);
-  openSheet("تحويل " + tblName(activeTableId), `<div class="t-grid">` + targets.map(t=>`<button class="t-card" data-to="${t.id}"><div class="t-name">${esc(t.name)}</div><div class="t-meta">${state.activeOrders[t.id]?"دمج":"نقل"}</div></button>`).join("") + `</div>`);
+  const itemsHtml = ord.items.map((it, idx) => `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 8px;border:1px solid var(--border);border-radius:10px;margin-bottom:6px;background:var(--surface);">
+      <label style="display:flex;align-items:center;gap:8px;flex:1;font-size:13px;font-weight:700;">
+        <input type="checkbox" class="mtr-chk" data-idx="${idx}" checked style="width:18px;height:18px;">
+        <span>${esc(it.name)}</span>
+      </label>
+      <div style="display:flex;align-items:center;gap:4px;">
+        <input type="number" class="mtr-qty" data-idx="${idx}" value="${it.qty}" min="1" max="${it.qty}" style="width:52px;padding:4px;text-align:center;font-weight:800;">
+        <span style="font-size:11px;color:var(--ink-3);">/${it.qty}</span>
+      </div>
+    </div>
+  `).join("");
+  openSheet("تحويل أصناف من " + tblName(activeTableId), `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <strong style="font-size:12.5px;">1) اختار الأصناف والكميات:</strong>
+      <label style="font-size:12px;font-weight:700;display:flex;align-items:center;gap:5px;"><input type="checkbox" id="mtrAll" checked> الكل</label>
+    </div>
+    <div style="max-height:170px;overflow-y:auto;margin-bottom:10px;">${itemsHtml}</div>
+    <strong style="font-size:12.5px;display:block;margin-bottom:6px;">2) اختار الترابيزة:</strong>
+    <div class="t-grid">` + targets.map(t=>`<button class="t-card" data-to="${t.id}"><div class="t-name">${esc(t.name)}</div><div class="t-meta">${state.activeOrders[t.id]?"دمج":"نقل"}</div></button>`).join("") + `</div>`);
+  document.getElementById("mtrAll").addEventListener("change", e => {
+    document.querySelectorAll(".mtr-chk").forEach(c => c.checked = e.target.checked);
+  });
   document.querySelectorAll("[data-to]").forEach(b=>b.addEventListener("click", ()=>{
     const to = b.dataset.to;
-    if (state.activeOrders[to]) { ord.items.forEach(i=>state.activeOrders[to].items.push(i)); delete state.activeOrders[activeTableId]; }
-    else { state.activeOrders[to]=ord; delete state.activeOrders[activeTableId]; }
-    activeTableId=to; saveState(); closeSheet(); goView("tables"); toast("تم التحويل إلى "+tblName(to));
+    if (ord.checkPrinted) return toast("لا يمكن التحويل بعد طباعة الشيك", true);
+    const toMove = [];
+    document.querySelectorAll(".mtr-chk").forEach(chk => {
+      if (!chk.checked) return;
+      const idx = Number(chk.dataset.idx);
+      const orig = ord.items[idx];
+      if (!orig) return;
+      const qi = document.querySelector(`.mtr-qty[data-idx="${idx}"]`);
+      const q = Math.max(1, Math.min(orig.qty, Number(qi ? qi.value : orig.qty) || orig.qty));
+      toMove.push({ idx, q, item: JSON.parse(JSON.stringify({ ...orig, qty: q })) });
+    });
+    if (!toMove.length) return toast("اختار صنف واحد على الأقل", true);
+    const allMoved = toMove.length === ord.items.length && toMove.every(m => m.q === ord.items[m.idx].qty);
+    if (!state.activeOrders[to] || !state.activeOrders[to].items.length) {
+      state.activeOrders[to] = { items:[], discount:0, openedAt:ord.openedAt||new Date().toISOString(), openedBy:ord.openedBy||currentUser.name, checkPrinted:false };
+    }
+    toMove.forEach(m => state.activeOrders[to].items.push(m.item));
+    if (allMoved) { delete state.activeOrders[activeTableId]; }
+    else {
+      toMove.sort((a,b)=>b.idx-a.idx).forEach(m => { ord.items[m.idx].qty -= m.q; if (ord.items[m.idx].qty <= 0) ord.items.splice(m.idx, 1); });
+      if (!ord.items.length) delete state.activeOrders[activeTableId];
+    }
+    activeTableId = to; saveState(); closeSheet(); goView("tables"); toast("تم التحويل إلى " + tblName(to));
   }));
 });
 
@@ -1244,7 +1292,7 @@ function renderLive() {
       const ord = state.orders.find(x => x.orderNo === Number(row.dataset.no));
       if (!ord) return;
       const canReprint = hasPerm("reprint_check");
-      openSheet("ريسيت فاتورة #" + ord.orderNo, `<div style="padding:4px 0 8px;">${buildReceiptHtml(ord)}</div>`,
+      openSheet("ريسيت فاتورة #" + ord.orderNo, `<div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:7px 10px;margin-bottom:8px;font-size:12px;text-align:center;">📝 كتب الأوردر: <strong>${esc(ord.openedBy||ord.servedBy||ord.cashier||"-")}</strong> | 💰 حاسب: <strong>${esc(ord.closedBy||ord.cashier||"-")}</strong></div><div style="padding:4px 0 8px;">${buildReceiptHtml(ord)}</div>`,
         `<button class="btn btn-ghost" onclick="closeSheet()">إغلاق</button>` +
         (canReprint ? `<button class="btn btn-primary" id="mOrdReprintBtn">🖨️ طباعة عند الكاشير</button>` : ""));
       const rp = document.getElementById("mOrdReprintBtn");

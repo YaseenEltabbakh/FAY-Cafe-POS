@@ -1009,7 +1009,10 @@ table.data-table tr:hover td { background: #f0f7f7; }
           <div class="section-title">إدارة المنيو والأسعار (FAY Cafe)</div>
           <div style="font-size:12.5px;color:var(--ink-2)">محمّل بكل الـ <span id="menuTotalCount">93</span> صنف من شيت الأسعار</div>
         </div>
-        <button class="btn btn-primary" id="btnAddMenuItem">➕ إضافة صنف جديد</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-ghost" id="btnAddCategory">📁 إضافة قسم جديد</button>
+          <button class="btn btn-primary" id="btnAddMenuItem">➕ إضافة صنف جديد</button>
+        </div>
       </div>
 
       <div class="notice">
@@ -1707,7 +1710,8 @@ document.getElementById("loginUsername").addEventListener("keydown", e => { if (
 /* Categories & POS View */
 function getCategories() {
   const cats = [];
-  state.menu.forEach(m => { if (!cats.includes(m.category)) cats.push(m.category); });
+  state.menu.forEach(m => { if (m.category && !cats.includes(m.category)) cats.push(m.category); });
+  (state.customCategories || []).forEach(c => { if (c && !cats.includes(c)) cats.push(c); });
   return cats;
 }
 
@@ -2038,17 +2042,37 @@ function getTableName(id) {
   return t ? t.name : id;
 }
 
-/* Table Transfer / Merge */
+/* Table Transfer / Merge (Whole Table OR Selected Items) */
 document.getElementById("btnTransfer").addEventListener("click", () => {
   if (!requirePerm("transfer_table")) return;
   const ord = state.activeOrders[activeTableId];
   if (!ord || !ord.items.length) return toast("مفيش طلب مفتوح على الترابيزة دي لتحويله", "err");
+  if (ord.checkPrinted) return toast("لا يمكن التحويل بعد طباعة الشيك", "err");
 
   const targets = state.tables.filter(t => t.id !== activeTableId);
-  openModal(`تحويل / دمج ${getTableName(activeTableId)}`, `
-    <p style="font-size:13px;color:var(--ink-2);margin-bottom:10px;">
-      اختار الترابيزة اللي عايز تنقل إليها الطلب. لو الترابيزة التانية مشغولة هيتم <strong>دمج</strong> الطلبين مع بعض.
-    </p>
+  const itemsHtml = ord.items.map((it, idx) => `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 8px;border:1px solid var(--border);border-radius:10px;margin-bottom:6px;background:var(--surface);">
+      <label style="display:flex;align-items:center;gap:8px;flex:1;cursor:pointer;font-size:13px;font-weight:700;">
+        <input type="checkbox" class="tr-chk" data-idx="${idx}" checked style="width:17px;height:17px;">
+        <span>${esc(it.name)}</span>
+      </label>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span style="font-size:11.5px;color:var(--ink-3);">الكمية:</span>
+        <input type="number" class="tr-qty" data-idx="${idx}" value="${it.qty}" min="1" max="${it.qty}" style="width:58px;padding:4px 6px;text-align:center;font-weight:800;">
+        <span style="font-size:11px;color:var(--ink-3);">/ ${it.qty}</span>
+      </div>
+    </div>
+  `).join("");
+
+  openModal(`تحويل أصناف من ${getTableName(activeTableId)}`, `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <strong style="font-size:13px;">1) اختار الأصناف والكميات:</strong>
+      <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;font-weight:700;">
+        <input type="checkbox" id="trSelectAll" checked> تحديد الكل
+      </label>
+    </div>
+    <div style="max-height:200px;overflow-y:auto;margin-bottom:12px;">${itemsHtml}</div>
+    <strong style="font-size:13px;display:block;margin-bottom:8px;">2) اختار الترابيزة المحوّل إليها:</strong>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;direction:ltr;">
       ${targets.map(t => {
         const busy = state.activeOrders[t.id] && state.activeOrders[t.id].items.length > 0;
@@ -2060,21 +2084,58 @@ document.getElementById("btnTransfer").addEventListener("click", () => {
     </div>
   `, `<button class="btn btn-ghost" onclick="closeModal()">إغلاق</button>`);
 
+  document.getElementById("trSelectAll").addEventListener("change", (e) => {
+    document.querySelectorAll(".tr-chk").forEach(c => c.checked = e.target.checked);
+  });
+
   document.querySelectorAll(".target-tbl-btn").forEach(btn => {
     btn.addEventListener("click", () => {
       const toId = btn.dataset.id;
       const fromOrd = state.activeOrders[activeTableId];
-      const toOrd = state.activeOrders[toId];
-      if (toOrd && toOrd.items.length) {
-        fromOrd.items.forEach(it => toOrd.items.push(it));
-        toOrd.discount = (toOrd.discount || 0) + (fromOrd.discountType === "fixed" ? fromOrd.discount : 0);
-        delete state.activeOrders[activeTableId];
-        toast(`تم دمج ${getTableName(activeTableId)} مع ${getTableName(toId)}`, "ok");
-      } else {
-        state.activeOrders[toId] = fromOrd;
-        delete state.activeOrders[activeTableId];
-        toast(`تم تحويل الطلب إلى ${getTableName(toId)}`, "ok");
+      if (!fromOrd) return;
+      if (fromOrd.checkPrinted) return toast("لا يمكن التحويل بعد طباعة الشيك", "err");
+
+      const toMove = [];
+      document.querySelectorAll(".tr-chk").forEach(chk => {
+        if (!chk.checked) return;
+        const idx = Number(chk.dataset.idx);
+        const orig = fromOrd.items[idx];
+        if (!orig) return;
+        const qInput = document.querySelector(`.tr-qty[data-idx="${idx}"]`);
+        const moveQty = Math.max(1, Math.min(orig.qty, Number(qInput ? qInput.value : orig.qty) || orig.qty));
+        toMove.push({ idx, moveQty, item: JSON.parse(JSON.stringify({ ...orig, qty: moveQty })) });
+      });
+
+      if (!toMove.length) return toast("اختار صنف واحد على الأقل للتحويل", "err");
+
+      const allMoved = toMove.length === fromOrd.items.length && toMove.every(m => m.moveQty === fromOrd.items[m.idx].qty);
+
+      if (!state.activeOrders[toId] || !state.activeOrders[toId].items.length) {
+        state.activeOrders[toId] = {
+          items: [],
+          discount: allMoved ? (fromOrd.discount || 0) : 0,
+          discountType: allMoved ? (fromOrd.discountType || "percent") : "percent",
+          openedAt: fromOrd.openedAt || new Date().toISOString(),
+          openedBy: fromOrd.openedBy || currentUser.name,
+          checkPrinted: false
+        };
       }
+      const toOrd = state.activeOrders[toId];
+      toMove.forEach(m => toOrd.items.push(m.item));
+
+      if (allMoved) {
+        delete state.activeOrders[activeTableId];
+        toast(`تم تحويل الطلب بالكامل إلى ${getTableName(toId)}`, "ok");
+      } else {
+        // Subtract moved quantities from source order
+        toMove.sort((a, b) => b.idx - a.idx).forEach(m => {
+          fromOrd.items[m.idx].qty -= m.moveQty;
+          if (fromOrd.items[m.idx].qty <= 0) fromOrd.items.splice(m.idx, 1);
+        });
+        if (!fromOrd.items.length) delete state.activeOrders[activeTableId];
+        toast(`تم تحويل ${toMove.length} صنف إلى ${getTableName(toId)}`, "ok");
+      }
+
       activeTableId = toId;
       saveState(); renderPOS(); closeModal();
     });
@@ -2165,6 +2226,9 @@ document.getElementById("btnSplit").addEventListener("click", () => {
       orderNo: "تقسيم",
       tableName: `${getTableName(activeTableId)} (÷${n})`,
       createdAt: new Date().toISOString(),
+      openedBy: (ord && ord.openedBy) ? ord.openedBy : currentUser.name,
+      servedBy: (ord && ord.openedBy) ? ord.openedBy : currentUser.name,
+      closedBy: currentUser.name,
       cashier: currentUser.name,
       items: ord.items,
       subtotal: totals.subtotal,
@@ -2648,7 +2712,7 @@ function renderTables() {
       ? (busy ? "يحتاج مراجعة" : "فارغ")
       : (checkOut ? "شيك مطبوع" : (busy ? "مفتوحة" : (t.zone === "takeaway" ? "سريع" : "متاحة")));
     const metaText = busy
-      ? `${totals.count} صنف — ${checkOut ? "بانتظار الحساب" : "مفتوحة"} ${fmtTime(ord.openedAt)}`
+      ? `${totals.count} صنف — ${checkOut ? "بانتظار الحساب" : "مفتوحة"} ${fmtTime(ord.openedAt)}<br><span style="font-weight:700;color:var(--ink-2);">👤 ${esc(ord.openedBy || "-")}</span>`
       : "لا يوجد طلب";
     card.innerHTML = `
       <div class="table-card-top">
@@ -3129,7 +3193,12 @@ function openShiftOrdersModal(shift) {
     b.addEventListener("click", (e) => {
       e.preventDefault();
       const ord = state.orders.find(x => x.orderNo === Number(b.dataset.no));
-      if (ord) showReceiptPreview(buildCustomerReceiptHtml(ord), true);
+      if (ord) {
+        const w = esc(ord.openedBy || ord.servedBy || ord.cashier || "-");
+        const c = esc(ord.closedBy || ord.cashier || "-");
+        const audit = `<div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:7px 10px;margin-bottom:8px;font-size:12px;text-align:center;">📝 كتب الأوردر: <strong>${w}</strong> &nbsp;|&nbsp; 💰 حاسب عليه: <strong>${c}</strong></div>`;
+        showReceiptPreview(audit + buildCustomerReceiptHtml(ord), true);
+      }
     });
   });
   document.querySelectorAll(".sh-ord-pay").forEach(b => {
@@ -3196,7 +3265,7 @@ function renderReports() {
         <td><a href="#" class="view-ord-link" data-no="${o.orderNo}" style="color:var(--accent);font-weight:800;text-decoration:underline;">#${o.orderNo}</a></td>
         <td>${fmtTime(o.createdAt)}</td>
         <td>${esc(o.tableName)}</td>
-        <td>${esc(o.cashier)}</td>
+        <td style="font-size:11.5px;line-height:1.4;"><div>📝 ${esc(o.openedBy || o.servedBy || o.cashier || "-")}</div><div style="color:var(--ink-2);">💰 ${esc(o.closedBy || o.cashier || "-")}</div></td>
         <td>${o.items.reduce((s,i)=>s+i.qty,0)} صنف</td>
         <td>${o.paymentMethod==='cash'?'كاش':(o.paymentMethod==='visa'?'فيزا':'مقسم')}</td>
         <td style="font-weight:800;">${money(o.total)}</td>
@@ -3213,7 +3282,12 @@ function renderReports() {
       b.addEventListener("click", (e) => {
         e.preventDefault();
         const ord = state.orders.find(x => x.orderNo === Number(b.dataset.no));
-        if (ord) showReceiptPreview(buildCustomerReceiptHtml(ord), true);
+        if (ord) {
+        const w = esc(ord.openedBy || ord.servedBy || ord.cashier || "-");
+        const c = esc(ord.closedBy || ord.cashier || "-");
+        const audit = `<div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:7px 10px;margin-bottom:8px;font-size:12px;text-align:center;">📝 كتب الأوردر: <strong>${w}</strong> &nbsp;|&nbsp; 💰 حاسب عليه: <strong>${c}</strong></div>`;
+        showReceiptPreview(audit + buildCustomerReceiptHtml(ord), true);
+      }
       });
     });
     body.querySelectorAll(".edit-pay-btn").forEach(b => {
@@ -3273,6 +3347,39 @@ function renderMenuManager() {
 document.getElementById("mgrMenuSearch").addEventListener("input", renderMenuManager);
 document.getElementById("mgrMenuCat").addEventListener("change", renderMenuManager);
 document.getElementById("btnAddMenuItem").addEventListener("click", () => openMenuItemModal(null));
+document.getElementById("btnAddCategory").addEventListener("click", () => {
+  if (!requirePerm("edit_menu")) return;
+  openModal("إضافة قسم جديد", `
+    <div class="field">
+      <label>اسم القسم الجديد (مثال: شيشة، إضافات، فطار)</label>
+      <input type="text" id="newCatName" placeholder="مثال: شيشة">
+    </div>
+    <div style="font-size:12px;color:var(--ink-2);margin-top:8px;">
+      الأقسام الحالية (${getCategories().length}):<br>
+      <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;">
+        ${getCategories().map(c => `<span class="pill" style="background:var(--surface-2);color:var(--ink);">${esc(c)}</span>`).join("")}
+      </div>
+    </div>
+  `, `
+    <button class="btn btn-ghost" onclick="closeModal()">إلغاء</button>
+    <button class="btn btn-primary" id="saveNewCatBtn">حفظ القسم</button>
+  `, "narrow");
+  document.getElementById("saveNewCatBtn").addEventListener("click", () => {
+    const nm = document.getElementById("newCatName").value.trim();
+    if (!nm) return toast("اكتب اسم القسم أولاً", "err");
+    if (!Array.isArray(state.customCategories)) state.customCategories = [];
+    if (!getCategories().includes(nm)) {
+      state.customCategories.push(nm);
+      saveState();
+      toast(`تم إضافة قسم "${nm}" بنجاح`, "ok");
+    } else {
+      toast("القسم موجود بالفعل", "err");
+    }
+    renderMenuManager();
+    if (document.getElementById("view-pos").classList.contains("active")) renderPOS();
+    closeModal();
+  });
+});
 
 function openMenuItemModal(item) {
   if (!requirePerm("edit_menu")) return;
