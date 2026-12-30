@@ -3103,14 +3103,14 @@ function openShiftOrdersModal(shift) {
   const canEdit = hasPerm("void_order") || hasPerm("view_reports");
   const rows = sOrders.length ? sOrders.map(o => `
     <tr>
-      <td>#${o.orderNo}</td>
+      <td><a href="#" class="sh-ord-view" data-no="${o.orderNo}" style="color:var(--accent);font-weight:800;text-decoration:underline;">#${o.orderNo}</a></td>
       <td>${fmtTime(o.createdAt)}</td>
       <td>${esc(o.tableName)}</td>
       <td>${o.paymentMethod==='cash'?'كاش':(o.paymentMethod==='visa'?'فيزا':'مقسم')}</td>
       <td style="font-weight:800;">${money(o.total)}</td>
       <td><span class="pill ${o.status==='paid'?'pill-green':'pill-red'}">${o.status==='paid'?'مدفوعة':'مرتجع'}</span></td>
       <td style="display:flex;gap:4px;flex-wrap:wrap;">
-        <button class="mini-btn sh-ord-print" data-no="${o.orderNo}">🖨️</button>
+        <button class="mini-btn sh-ord-print" data-no="${o.orderNo}">👁️ عرض الريسيت</button>
         ${o.status==='paid' && canEdit ? `<button class="mini-btn sh-ord-pay" data-no="${o.orderNo}">💳 تعديل الدفع</button>` : ""}
         ${o.status==='paid' && hasPerm("void_order") ? `<button class="mini-btn danger sh-ord-ret" data-no="${o.orderNo}">↩️ إرجاع</button>` : ""}
       </td>
@@ -3125,8 +3125,9 @@ function openShiftOrdersModal(shift) {
     </table></div>
   `, `<button class="btn btn-ghost" onclick="closeModal()">إغلاق</button>`);
 
-  document.querySelectorAll(".sh-ord-print").forEach(b => {
-    b.addEventListener("click", () => {
+  document.querySelectorAll(".sh-ord-print, .sh-ord-view").forEach(b => {
+    b.addEventListener("click", (e) => {
+      e.preventDefault();
       const ord = state.orders.find(x => x.orderNo === Number(b.dataset.no));
       if (ord) showReceiptPreview(buildCustomerReceiptHtml(ord), true);
     });
@@ -3192,7 +3193,7 @@ function renderReports() {
   } else {
     body.innerHTML = filtered.map(o => `
       <tr>
-        <td>#${o.orderNo}</td>
+        <td><a href="#" class="view-ord-link" data-no="${o.orderNo}" style="color:var(--accent);font-weight:800;text-decoration:underline;">#${o.orderNo}</a></td>
         <td>${fmtTime(o.createdAt)}</td>
         <td>${esc(o.tableName)}</td>
         <td>${esc(o.cashier)}</td>
@@ -3201,17 +3202,18 @@ function renderReports() {
         <td style="font-weight:800;">${money(o.total)}</td>
         <td><span class="pill ${o.status==='paid'?'pill-green':'pill-red'}">${o.status==='paid'?'مدفوعة':'مرتجع / ملغاة'}</span></td>
         <td style="display:flex;gap:4px;flex-wrap:wrap;">
-          ${hasPerm("reprint_check") ? `<button class="mini-btn print-ord-btn" data-no="${o.orderNo}">🖨️ إعادة طباعة</button>` : ""}
+          <button class="mini-btn view-ord-btn" data-no="${o.orderNo}">👁️ عرض الريسيت</button>
           ${o.status==='paid' && (hasPerm("void_order") || hasPerm("view_reports")) ? `<button class="mini-btn edit-pay-btn" data-no="${o.orderNo}">💳 تعديل الدفع</button>` : ""}
           ${o.status==='paid' && hasPerm("void_order") ? `<button class="mini-btn danger void-ord-btn" data-no="${o.orderNo}">↩️ إرجاع (Return)</button>` : ""}
         </td>
       </tr>
     `).join("");
 
-    body.querySelectorAll(".print-ord-btn").forEach(b => {
-      b.addEventListener("click", () => {
+    body.querySelectorAll(".view-ord-btn, .view-ord-link").forEach(b => {
+      b.addEventListener("click", (e) => {
+        e.preventDefault();
         const ord = state.orders.find(x => x.orderNo === Number(b.dataset.no));
-        if (ord) showReceiptPreview(buildCustomerReceiptHtml(ord));
+        if (ord) showReceiptPreview(buildCustomerReceiptHtml(ord), true);
       });
     });
     body.querySelectorAll(".edit-pay-btn").forEach(b => {

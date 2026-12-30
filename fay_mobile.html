@@ -709,13 +709,60 @@ function toast(msg, err=false) {
   setTimeout(()=>{ el.style.opacity="0"; setTimeout(()=>el.remove(),250); }, 2500);
 }
 
+let navStack = ["tables"];
+let currentView = "tables";
+let isPopHandling = false;
+function pushGuard() {
+  try { history.pushState({ fayGuard: true, ts: Date.now() }, ""); } catch (e) {}
+}
+pushGuard();
+
 function openSheet(title, body, foot="") {
   document.getElementById("sheetTitle").textContent = title;
   document.getElementById("sheetBody").innerHTML = body;
   document.getElementById("sheetFoot").innerHTML = foot;
   document.getElementById("sheetBg").classList.add("open");
+  pushGuard();
 }
 function closeSheet() { document.getElementById("sheetBg").classList.remove("open"); }
+
+window.addEventListener("popstate", () => {
+  if (isPopHandling) return;
+  isPopHandling = true;
+  try {
+    // 1. If bottom sheet is open -> close it first
+    const sb = document.getElementById("sheetBg");
+    if (sb && sb.classList.contains("open")) {
+      closeSheet();
+      pushGuard();
+      return;
+    }
+    // 2. If inside a menu category -> go back to categories grid
+    if (currentView === "menu" && typeof activeCat !== "undefined" && activeCat !== null) {
+      activeCat = null;
+      renderAll();
+      pushGuard();
+      return;
+    }
+    // 3. Go back one tab in navStack
+    if (navStack.length > 1) {
+      navStack.pop();
+      const prev = navStack[navStack.length - 1] || "tables";
+      currentView = prev;
+      document.querySelectorAll(".view").forEach(el => el.classList.remove("active"));
+      const vel = document.getElementById("v-" + prev);
+      if (vel) vel.classList.add("active");
+      document.querySelectorAll(".b-btn").forEach(b => b.classList.toggle("active", b.dataset.v === prev));
+      renderAll();
+      pushGuard();
+      return;
+    }
+    // 4. Already at root (tables) -> keep user inside app
+    pushGuard();
+  } finally {
+    isPopHandling = false;
+  }
+});
 document.getElementById("sheetClose").addEventListener("click", closeSheet);
 document.getElementById("sheetBg").addEventListener("click", e=>{ if (e.target.id==="sheetBg") closeSheet(); });
 
@@ -767,7 +814,13 @@ function goView(v) {
     promptPickTable(v);
     return;
   }
-    document.querySelectorAll(".view").forEach(el=>el.classList.remove("active"));
+  if (v !== currentView) {
+    navStack.push(v);
+    if (navStack.length > 12) navStack.shift();
+    currentView = v;
+    pushGuard();
+  }
+  document.querySelectorAll(".view").forEach(el=>el.classList.remove("active"));
   document.getElementById("v-"+v).classList.add("active");
   document.querySelectorAll(".b-btn").forEach(b=>b.classList.toggle("active", b.dataset.v===v));
   renderAll();
@@ -1182,9 +1235,22 @@ function renderLive() {
       <strong style="color:var(--red);">${money(e.amount)}</strong>
     </div>`).join("") : `<div style="color:var(--ink-3);font-size:12px;">لا توجد مصروفات أو سلف مسجلة</div>`;
   }
-  document.getElementById("mOrdersList").innerHTML = canRep ? (sOrd.slice(0,10).map(o=>`<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border);font-size:12.5px;">
-    <span>#${o.orderNo} • ${esc(o.tableName)} • ${fmtTime(o.createdAt)}</span><strong>${money(o.total)}</strong>
+  document.getElementById("mOrdersList").innerHTML = canRep ? (sOrd.slice(0,25).map(o=>`<div class="m-ord-row" data-no="${o.orderNo}" style="display:flex;justify-content:space-between;align-items:center;padding:9px 4px;border-bottom:1px solid var(--border);font-size:12.5px;cursor:pointer;">
+    <span><strong style="color:var(--accent);">#${o.orderNo}</strong> • ${esc(o.tableName)} • ${fmtTime(o.createdAt)}</span>
+    <span style="display:flex;align-items:center;gap:6px;"><strong>${money(o.total)}</strong><span style="font-size:12px;color:var(--ink-3);">👁️</span></span>
   </div>`).join("") || `<div style="color:var(--ink-3);font-size:12.5px;">مفيش فواتير لسه</div>`) : `<div style="color:var(--ink-3);font-size:12.5px;">التفاصيل متاحة للمدير وصاحب المكان فقط</div>`;
+  document.querySelectorAll(".m-ord-row").forEach(row => {
+    row.addEventListener("click", () => {
+      const ord = state.orders.find(x => x.orderNo === Number(row.dataset.no));
+      if (!ord) return;
+      const canReprint = hasPerm("reprint_check");
+      openSheet("ريسيت فاتورة #" + ord.orderNo, `<div style="padding:4px 0 8px;">${buildReceiptHtml(ord)}</div>`,
+        `<button class="btn btn-ghost" onclick="closeSheet()">إغلاق</button>` +
+        (canReprint ? `<button class="btn btn-primary" id="mOrdReprintBtn">🖨️ طباعة عند الكاشير</button>` : ""));
+      const rp = document.getElementById("mOrdReprintBtn");
+      if (rp) rp.addEventListener("click", () => { closeSheet(); sendPrintToCashier(ord); });
+    });
+  });
 }
 
 document.getElementById("mBtnAddExp").addEventListener("click", () => {
