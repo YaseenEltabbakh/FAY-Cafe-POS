@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FAY Cafe POS</title>
+<script>
+  (function () {
+    const isMobUA = /Android|iPhone|iPad|iPod|Mobile|Opera Mini|IEMobile/i.test(navigator.userAgent);
+    const isSmall = window.innerWidth <= 820;
+    window.location.replace((isMobUA || isSmall) ? "./fay_mobile.html" : "./fay_pos.html");
+  })();
+</script>
+</head>
+<body style="background:#004d4b;color:#fff;font-family:Tahoma,sans-serif;text-align:center;padding-top:40vh;">
+  جاري التحويل...
+</body>
+</html>
