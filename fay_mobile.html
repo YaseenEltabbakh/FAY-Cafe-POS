@@ -1060,73 +1060,79 @@ function buildReceiptHtml(o) {
     <div class="r-center" style="direction:rtl;margin-top:4px;">
       <div style="font-size:11.5px;font-weight:800;">رأيك يهمنا في FAY ✨</div>
       <div style="font-size:10px;color:#333;margin-bottom:5px;">امسح الكود وقولنا اقتراحك أو أي ملاحظة</div>
-      <img src="https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=${encodeURIComponent(state.settings.feedbackUrl || 'https://yaseeneltabbakh.github.io/FAY-Cafe-POS/feedback.html')}" alt="QR" style="width:92px;height:92px;display:block;margin:0 auto 2px;border:1px solid #ddd;padding:3px;border-radius:6px;background:#fff;">
+      <img src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(state.settings.feedbackUrl || 'https://yaseeneltabbakh.github.io/FAY-Cafe-POS/feedback.html')}" alt="QR" style="width:86px;height:86px;display:block;margin:2px auto 0;border:1px solid #000;padding:2px;background:#fff;">
     </div>
+    <div style="height:14mm;display:flex;align-items:flex-end;justify-content:center;font-size:8px;color:#000;">.</div>
   </div>`;
 }
 
 function triggerMobilePrint(html) {
   const is58 = (state.settings.paperWidth || "58") === "58";
+  const bodyW = is58 ? "52mm" : "74mm";
   const pageW = is58 ? "58mm" : "80mm";
-  const bodyW = is58 ? "48mm" : "72mm";
   const docHtml = `<!DOCTYPE html>
 <html lang="ar">
 <head>
 <meta charset="UTF-8">
+<title>FAY Receipt</title>
 <style>
   @page { size: ${pageW} auto; margin: 0mm; }
   * { box-sizing: border-box; }
-  html, body { width: ${bodyW}; max-width: ${bodyW}; margin: 0; padding: 1.5mm 1.5mm 4mm 1.5mm; background: #fff; color: #000; font-family: Tahoma, Arial, sans-serif; font-size: ${is58 ? "9.5px" : "11.5px"}; line-height: 1.35; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { margin: 0; padding: 0; background: #fff; color: #000; font-family: Tahoma, Arial, sans-serif; font-size: ${is58 ? "11px" : "12.5px"}; font-weight: 600; line-height: 1.38; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .no-print { background: #008582; color: #fff; padding: 8px; display: flex; gap: 8px; justify-content: center; position: sticky; top: 0; }
+  .no-print button { border: 0; border-radius: 6px; padding: 6px 14px; font-weight: 800; cursor: pointer; }
+  .no-print .p-btn { background: #fff; color: #004d4b; }
+  .no-print .c-btn { background: rgba(255,255,255,0.2); color: #fff; }
+  .wrap { width: 100%; max-width: ${bodyW}; margin: 0 auto; padding: 1mm 0.5mm 0 0.5mm; }
   .receipt-paper { width: 100%; max-width: 100%; margin: 0; padding: 0; border: none; box-shadow: none; background: #fff; color: #000; }
   img { max-width: 100%; height: auto; display: block; margin: 0 auto 3px; }
   .r-center { text-align: center; }
-  .r-solid-hr { border-top: 1.3px solid #000; margin: 4px 0; }
-  .r-check { direction: ltr; text-align: left; }
-  .r-meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 4px; font-size: ${is58 ? "9px" : "11px"}; }
+  .r-solid-hr { border-top: 1.8px solid #000; margin: 4px 0; }
+  .r-check { direction: ltr; text-align: left; color: #000; }
+  .r-meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 4px; font-size: ${is58 ? "10px" : "11.5px"}; font-weight: 700; }
   .r-meta-grid .r-meta-r { text-align: right; }
-  .r-items-ltr { width: 100%; border-collapse: collapse; direction: ltr; table-layout: fixed; font-size: ${is58 ? "9px" : "11px"}; }
-  .r-items-ltr th { padding: 2px 1px; border-bottom: 1.1px solid #000; font-weight: 700; text-align: left; }
-  .r-items-ltr th.c-qty, .r-items-ltr td.c-qty { text-align: center; width: ${is58 ? "22px" : "34px"}; }
-  .r-items-ltr th.c-num, .r-items-ltr td.c-num { text-align: right; white-space: nowrap; width: ${is58 ? "38px" : "52px"}; }
-  .r-items-ltr td { padding: 2.5px 1px; vertical-align: top; border-bottom: 1px dotted #999; text-align: left; word-wrap: break-word; overflow-wrap: anywhere; }
-  .r-items-ltr td.c-item { direction: rtl; text-align: left; font-weight: 700; }
-  .r-totals-ltr { direction: ltr; margin-top: 3px; font-size: ${is58 ? "10px" : "12px"}; }
+  .r-items-ltr { width: 100%; border-collapse: collapse; direction: ltr; table-layout: fixed; font-size: ${is58 ? "10px" : "11.5px"}; }
+  .r-items-ltr th { padding: 2.5px 1px; border-bottom: 1.6px solid #000; font-weight: 900; text-align: left; }
+  .r-items-ltr th.c-qty, .r-items-ltr td.c-qty { text-align: center; width: ${is58 ? "24px" : "36px"}; }
+  .r-items-ltr th.c-num, .r-items-ltr td.c-num { text-align: right; white-space: nowrap; width: ${is58 ? "40px" : "56px"}; }
+  .r-items-ltr td { padding: 3px 1px; vertical-align: top; border-bottom: 1px dotted #000; text-align: left; word-wrap: break-word; overflow-wrap: anywhere; font-weight: 700; }
+  .r-items-ltr td.c-item { direction: rtl; text-align: left; font-weight: 800; }
+  .r-totals-ltr { direction: ltr; margin-top: 3px; font-size: ${is58 ? "11px" : "12.5px"}; font-weight: 700; }
   .r-tot-row { display: flex; justify-content: space-between; align-items: center; padding: 1.5px 0; }
-  .r-tot-row.r-grand { font-size: ${is58 ? "12.5px" : "14.5px"}; font-weight: 900; padding-top: 3px; }
+  .r-tot-row.r-grand { font-size: ${is58 ? "14px" : "15.5px"}; font-weight: 900; padding-top: 3px; }
+  @media print { .no-print { display: none !important; } .wrap { width: 100%; max-width: ${bodyW}; margin: 0; padding: 0 0.5mm; } }
 </style>
 </head>
-<body>${html}</body>
+<body>
+  <div class="no-print">
+    <button class="p-btn" onclick="window.print()">🖨️ طباعة</button>
+    <button class="c-btn" onclick="window.close()">إغلاق</button>
+  </div>
+  <div class="wrap">${html}</div>
+</body>
 </html>`;
   try {
-    let frame = document.getElementById("fayPrintFrame");
-    if (frame) frame.remove();
-    frame = document.createElement("iframe");
-    frame.id = "fayPrintFrame";
-    frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;";
-    document.body.appendChild(frame);
-    const fdoc = frame.contentWindow.document;
-    fdoc.open(); fdoc.write(docHtml); fdoc.close();
-    const doPrint = () => {
-      try { frame.contentWindow.focus(); frame.contentWindow.print(); }
-      catch (e) { document.getElementById("printArea").innerHTML = html; window.print(); }
-    };
-    const imgs = Array.from(fdoc.images || []);
-    if (!imgs.length) { setTimeout(doPrint, 80); }
-    else {
+    const win = window.open("", "_blank", "width=340,height=640,scrollbars=yes,resizable=yes");
+    if (win) {
+      win.document.open(); win.document.write(docHtml); win.document.close();
       let printed = false;
-      const fire = () => { if (!printed) { printed = true; doPrint(); } };
-      let left = imgs.length;
-      imgs.forEach(img => {
-        if (img.complete) { left--; if (left <= 0) setTimeout(fire, 60); }
-        else { img.onload = img.onerror = () => { left--; if (left <= 0) setTimeout(fire, 60); }; }
-      });
-      if (left <= 0) setTimeout(fire, 60);
-      setTimeout(fire, 1200);
+      const fire = () => { if (!printed) { printed = true; try { win.focus(); win.print(); } catch (e) {} } };
+      const imgs = Array.from(win.document.images || []);
+      if (!imgs.length) win.setTimeout(fire, 150);
+      else {
+        let left = imgs.length;
+        imgs.forEach(img => {
+          if (img.complete) { left--; if (left <= 0) win.setTimeout(fire, 140); }
+          else { img.onload = img.onerror = () => { left--; if (left <= 0) win.setTimeout(fire, 140); }; }
+        });
+        if (left <= 0) win.setTimeout(fire, 140);
+        win.setTimeout(fire, 1800);
+      }
+      return;
     }
-  } catch (e) {
-    document.getElementById("printArea").innerHTML = html;
-    try { window.print(); } catch (err) {}
-  }
+  } catch (e) {}
+  document.getElementById("printArea").innerHTML = html;
+  try { window.print(); } catch (err) {}
 }
 
 function printReceipt(html) {
