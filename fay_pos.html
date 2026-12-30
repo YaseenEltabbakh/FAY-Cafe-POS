@@ -3907,6 +3907,7 @@ async function initCloudSync() {
             if (remote && Array.isArray(remote.menu) && Array.isArray(remote.orders)) {
               cloudApplyingRemote = true;
               state = remote;
+              if (state.settings && !state.settings._dpOn) { state.settings.directPrint = true; state.settings._dpOn = true; }
               if (!state.users.some(u => u.id === currentUser.id)) currentUser = state.users[0];
               try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
               renderTopbar();
@@ -3927,9 +3928,56 @@ async function initCloudSync() {
     }, err => {
       setCloudStatus(false, "خطأ اتصال — راجع قواعد Firestore أو النت");
     });
+    startRemotePrintListener();
   } catch (e) {
     setCloudStatus(false, "تعذر تحميل المزامنة (وضع أوفلاين)");
   }
+}
+
+// Remote Print Queue (Mobile -> Cashier XP-58)
+let printJobsUnsub = null;
+const handledPrintJobs = new Set();
+const remotePrintQueue = [];
+let remotePrintBusy = false;
+
+function processRemotePrintQueue() {
+  if (remotePrintBusy || !remotePrintQueue.length) return;
+  remotePrintBusy = true;
+  const job = remotePrintQueue.shift();
+  try {
+    const html = buildCustomerReceiptHtml(job.order);
+    triggerDirectPrint(html);
+    toast(`🖨️ طباعة من الموبايل: ${job.order.tableName || ""} (${job.createdBy || "كابتن"})`, "ok");
+  } catch (e) {}
+  setTimeout(() => {
+    remotePrintBusy = false;
+    processRemotePrintQueue();
+  }, 2400);
+}
+
+function startRemotePrintListener() {
+  if (!cloudDb) return;
+  if (printJobsUnsub) { try { printJobsUnsub(); } catch (e) {} printJobsUnsub = null; }
+  printJobsUnsub = cloudDb.collection("print_jobs").where("status", "==", "pending").onSnapshot(snap => {
+    const now = Date.now();
+    snap.docChanges().forEach(chg => {
+      if (chg.type !== "added") return;
+      const doc = chg.doc;
+      if (handledPrintJobs.has(doc.id)) return;
+      const d = doc.data() || {};
+      if ((d.cafeId || "fay_cafe_main") !== cloudCafeId) return;
+      handledPrintJobs.add(doc.id);
+      // Mark as printed immediately to avoid double-printing across refreshes
+      const age = now - Number(d.createdAt || now);
+      if (age > 10 * 60 * 1000 || !d.order || !Array.isArray(d.order.items) || !d.order.items.length) {
+        doc.ref.update({ status: "expired", processedAt: now }).catch(() => {});
+        return;
+      }
+      doc.ref.update({ status: "printed", printedAt: now, printedBy: (currentUser && currentUser.name) || "كاشير" }).catch(() => {});
+      remotePrintQueue.push(d);
+    });
+    processRemotePrintQueue();
+  }, () => {});
 }
 
 // Hook saveState to push to cloud automatically
@@ -3971,6 +4019,7 @@ document.getElementById("btnPushCloudNow").addEventListener("click", () => pushS
 document.getElementById("btnDisconnectCloud").addEventListener("click", () => {
   if (cloudUnsub) { cloudUnsub(); cloudUnsub = null; }
   cloudCfg = null;
+  if (printJobsUnsub) { try { printJobsUnsub(); } catch (e) {} printJobsUnsub = null; }
   cloudDb = null;
   try { localStorage.removeItem(CLOUD_CFG_KEY); } catch (e) {}
   setCloudStatus(false, "أوفلاين (محلي على الجهاز فقط)");

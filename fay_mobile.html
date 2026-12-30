@@ -507,7 +507,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
       <div class="card" id="mCartSummary">
         <div class="sum-row"><span>المجموع الفرعي</span><strong id="mSub">0 ج</strong></div>
         <div class="sum-row total"><span>الإجمالي</span><span id="mTot">0 ج</span></div>
-        <button class="btn btn-red btn-block" style="margin-top:10px;" id="mBtnCheck">🖨️ طباعة شيك</button>
+        <button class="btn btn-red btn-block" style="margin-top:10px;" id="mBtnCheck">🖨️ طباعة شيك عند الكاشير</button>
         <button class="btn btn-green btn-block" style="margin-top:8px;padding:13px;font-size:15px;" id="mBtnPay">💰 دفع وتقفيل</button>
       </div>
     </section>
@@ -825,8 +825,9 @@ function peekTable(t, ord, tot, chk) {
   `);
   const pp = document.getElementById("pkPrint");
   if (pp) pp.addEventListener("click", ()=>{
+    const jobOrder = { orderNo:"شيك", tableName:t.name, createdAt:new Date().toISOString(), cashier:currentUser.name, servedBy:currentUser.name, items:ord.items, subtotal:tot.subtotal!==undefined?tot.subtotal:tot.total, discountAmt:tot.discountAmt||0, serviceAmt:tot.serviceAmt||0, taxAmt:tot.taxAmt||0, total:tot.total, paymentMethod:"غير مدفوع بعد", isDraft:true };
     ord.checkPrinted = true; saveState(); closeSheet(); renderAll();
-    printReceipt(buildReceiptHtml({ orderNo:"شيك", tableName:t.name, items:ord.items, total:tot.total, isDraft:true }));
+    sendPrintToCashier(jobOrder);
   });
   document.getElementById("pkOpen").addEventListener("click", ()=>{ closeSheet(); activeTableId=t.id; goView("cart"); });
 }
@@ -976,12 +977,28 @@ document.getElementById("mBtnSplit").addEventListener("click", ()=>{
   });
 });
 
-document.getElementById("mBtnCheck").addEventListener("click", ()=>{
+document.getElementById("mBtnCheck").addEventListener("click", async ()=>{
   const ord = state.activeOrders[activeTableId];
   if (!ord || !ord.items.length) return toast("الطلب فارغ", true);
   if (ord.checkPrinted && !hasPerm("reprint_check")) return toast("اتطبع مرة واحدة بالفعل", true);
+  const tot = calcOrd(ord);
+  const jobOrder = {
+    orderNo: "شيك",
+    tableName: tblName(activeTableId),
+    createdAt: new Date().toISOString(),
+    cashier: currentUser.name,
+    servedBy: currentUser.name,
+    items: ord.items,
+    subtotal: tot.subtotal !== undefined ? tot.subtotal : tot.total,
+    discountAmt: tot.discountAmt || 0,
+    serviceAmt: tot.serviceAmt || 0,
+    taxAmt: tot.taxAmt || 0,
+    total: tot.total,
+    paymentMethod: "غير مدفوع بعد",
+    isDraft: true
+  };
   ord.checkPrinted = true; saveState(); renderAll();
-  printReceipt(buildReceiptHtml({ orderNo:"شيك", tableName:tblName(activeTableId), items:ord.items, total:calcOrd(ord).total, isDraft:true }));
+  await sendPrintToCashier(jobOrder);
 });
 
 document.getElementById("mBtnPay").addEventListener("click", ()=>{
@@ -1018,7 +1035,7 @@ document.getElementById("mBtnPay").addEventListener("click", ()=>{
     delete state.activeOrders[activeTableId];
     activeTableId = null;
     saveState(); closeSheet(); goView("tables");
-    if (!(already && !hasPerm("reprint_check"))) printReceipt(buildReceiptHtml(rec));
+    if (!(already && !hasPerm("reprint_check"))) sendPrintToCashier(rec);
     toast("تم تقفيل فاتورة #" + rec.orderNo);
   });
 });
@@ -1077,6 +1094,28 @@ function buildReceiptHtml(o) {
     </div>
     <div style="height:10mm;display:flex;align-items:flex-end;justify-content:center;font-size:8px;color:#000;">.</div>
   </div>`;
+}
+
+async function sendPrintToCashier(jobOrder) {
+  if (cloudDb && cloudConnected) {
+    try {
+      await cloudDb.collection("print_jobs").add({
+        cafeId: cloudCafeId,
+        status: "pending",
+        createdAt: Date.now(),
+        createdBy: (currentUser && currentUser.name) || "كابتن",
+        order: jobOrder
+      });
+      toast("✓ اتبعت أمر الطباعة للكاشير");
+      return true;
+    } catch (e) {
+      toast("تعذر الإرسال للكاشير — بيطبع من الموبايل", true);
+    }
+  } else {
+    toast("أوفلاين — بيطبع من الموبايل", true);
+  }
+  printReceipt(buildReceiptHtml(jobOrder));
+  return false;
 }
 
 function triggerMobilePrint(html) {
