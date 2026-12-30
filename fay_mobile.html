@@ -7,6 +7,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="FAY POS">
 <title>FAY Cafe Mobile POS</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<meta name="theme-color" content="#008582">
+<meta name="apple-mobile-web-app-title" content="FAY POS">
 <style>
 :root {
   --bg: #f1f6f6;
@@ -633,7 +638,7 @@ function initState() {
     menu: JSON.parse(JSON.stringify(DEFAULT_MENU)),
     users: JSON.parse(JSON.stringify(DEFAULT_USERS)),
     perms: JSON.parse(JSON.stringify(DEFAULT_PERMS)),
-    settings: { cafeName:"FAY Cafe", cafeSub:"الإسكندرية", cafePhone:"012 12 04 13 39", cafeSocial:"Facebook.com/FayCafe", footer:"نتمنى لكم وقتاً سعيداً", paperWidth:"80", servicePct:0, taxPct:0, directPrint:false },
+    settings: { cafeName:"FAY Cafe", cafeSub:"الإسكندرية", footer:"نتمنى لكم وقتاً سعيداً", feedbackUrl:"https://yaseeneltabbakh.github.io/FAY-Cafe-POS/feedback.html", paperWidth:"80", servicePct:0, taxPct:0, directPrint:false },
     tables: JSON.parse(JSON.stringify(DEFAULT_TABLES)),
     inventory: [], inventoryLogs: [], recipes: {},
     activeOrders: {}, orders: [],
@@ -643,7 +648,7 @@ function initState() {
 }
 
 let state = loadState();
-let currentUser = state.users[0];
+let currentUser = state.users.find(u => u.role === "captain") || state.users[0];
 let activeTableId = null;
 let menuOpen = true;
 let activeCat = null;
@@ -752,8 +757,7 @@ function goView(v) {
     promptPickTable(v);
     return;
   }
-  if (v==="live" && !hasPerm("view_reports") && !hasPerm("manage_shift") && !hasPerm("record_expense")) return toast("متاح للمدير وصاحب المكان فقط", true);
-  document.querySelectorAll(".view").forEach(el=>el.classList.remove("active"));
+    document.querySelectorAll(".view").forEach(el=>el.classList.remove("active"));
   document.getElementById("v-"+v).classList.add("active");
   document.querySelectorAll(".b-btn").forEach(b=>b.classList.toggle("active", b.dataset.v===v));
   renderAll();
@@ -762,7 +766,7 @@ document.querySelectorAll(".b-btn").forEach(b=>b.addEventListener("click", ()=>g
 
 function renderAll() {
   document.getElementById("mUserBtn").textContent = currentUser.name + " 🔒";
-  document.getElementById("navLiveBtn").style.display = (hasPerm("view_reports") || hasPerm("manage_shift") || hasPerm("record_expense")) ? "flex" : "none";
+  document.getElementById("navLiveBtn").style.display = "flex";
   const ord = activeTableId ? state.activeOrders[activeTableId] : null;
   const tot = calcOrd(ord);
   const badge = document.getElementById("navCartBadge");
@@ -1040,8 +1044,6 @@ function buildReceiptHtml(o) {
       </tbody></table>
     </div>`;
   }
-  const phone = state.settings.cafePhone || "012 12 04 13 39";
-  const social = state.settings.cafeSocial || "Facebook.com/FayCafe";
   const sub = o.subtotal !== undefined ? Number(o.subtotal) : (o.items||[]).reduce((s,i)=>s+Number(i.price)*Number(i.qty),0);
   const discAmt = Number(o.discountAmt || 0);
   const discPct = sub > 0 ? (discAmt / sub) * 100 : 0;
@@ -1073,6 +1075,12 @@ function buildReceiptHtml(o) {
       <div class="r-tot-row"><span>Discount</span><span style="font-size:11px;">${discPct.toFixed(2)} %</span><span>${discAmt.toFixed(2)}</span></div>
       <div class="r-tot-row r-grand"><span>Total</span><span>${finalTot.toFixed(2)}</span></div>
     </div>
+    <div class="r-solid-hr"></div>
+    <div class="r-center" style="direction:rtl;margin-top:4px;">
+      <div style="font-size:11.5px;font-weight:800;">رأيك يهمنا في FAY ✨</div>
+      <div style="font-size:10px;color:#333;margin-bottom:5px;">امسح الكود وقولنا اقتراحك أو أي ملاحظة</div>
+      <img src="https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=${encodeURIComponent(state.settings.feedbackUrl || 'https://yaseeneltabbakh.github.io/FAY-Cafe-POS/feedback.html')}" alt="QR" style="width:92px;height:92px;display:block;margin:0 auto 2px;border:1px solid #ddd;padding:3px;border-radius:6px;background:#fff;">
+    </div>
   </div>`;
 }
 
@@ -1096,13 +1104,20 @@ function renderLive() {
   const sOrd = sh ? state.orders.filter(o=>o.shiftId===sh.id && o.status==="paid") : [];
   const cash = sOrd.reduce((s,o)=>s+(o.cashAmt||0), 0);
   const visa = sOrd.reduce((s,o)=>s+(o.visaAmt||0), 0);
-  const openCnt = Object.keys(state.activeOrders).filter(k=>k!=="void_table" && state.activeOrders[k].items.length>0).length;
+  const openKeys = Object.keys(state.activeOrders).filter(k=>k!=="void_table" && state.activeOrders[k] && state.activeOrders[k].items.length>0);
+  const openCnt = openKeys.length;
+  const onFloor = openKeys.reduce((s,k)=>s+calcOrd(state.activeOrders[k]).total, 0);
+  const collected = cash + visa;
   const canRep = hasPerm("view_reports");
   document.getElementById("mLiveKpis").innerHTML = canRep ? `
-    <div class="kpi"><div class="kpi-l">مبيعات الشفت</div><div class="kpi-v" style="color:var(--accent);">${money(cash+visa)}</div></div>
-    <div class="kpi"><div class="kpi-l">ترابيزات مفتوحة</div><div class="kpi-v">${openCnt}</div></div>
+    <div class="kpi"><div class="kpi-l">المحصل (مدفوع)</div><div class="kpi-v" style="color:var(--green);">${money(collected)}</div></div>
+    <div class="kpi"><div class="kpi-l">على الترابيزات (متحاسبش)</div><div class="kpi-v" style="color:#d99a1e;">${money(onFloor)}</div></div>
     <div class="kpi"><div class="kpi-l">كاش</div><div class="kpi-v">${money(cash)}</div></div>
     <div class="kpi"><div class="kpi-l">فيزا</div><div class="kpi-v">${money(visa)}</div></div>
+    <div class="kpi" style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;">
+      <div><div class="kpi-l">إجمالي الشفت بالمفتوح</div><div style="font-size:11px;color:var(--ink-3);">${openCnt} ترابيزة مفتوحة الآن</div></div>
+      <div class="kpi-v" style="color:var(--accent);">${money(collected + onFloor)}</div>
+    </div>
   ` : `<div class="kpi" style="grid-column:1/-1;"><div class="kpi-l">وضع الشفت</div><div class="kpi-v" style="font-size:16px;">جرد أعمى للدرج</div></div>`;
   document.getElementById("mShiftBox").innerHTML = sh ? `شفت #${sh.id} (${sh.type}) — بداية ${fmtTime(sh.openedAt)}` : "لا يوجد شفت مفتوح";
   const expEl = document.getElementById("mExpList");
@@ -1225,6 +1240,7 @@ async function initCloud() {
     const raw = localStorage.getItem(CLOUD_CFG_KEY);
     if (raw) { const p = JSON.parse(raw); cloudCfg = p.cfg || DEFAULT_CLOUD_CFG; cloudCafeId = p.cafeId || "fay_cafe_main"; } else { cloudCfg = DEFAULT_CLOUD_CFG; }
   } catch (e) {}
+  if (!state.settings.feedbackUrl) state.settings.feedbackUrl = "https://yaseeneltabbakh.github.io/FAY-Cafe-POS/feedback.html";
   if (!cloudCfg || !cloudCfg.projectId) { setCloudUI(false, "أوفلاين (محلي على الموبايل)"); return; }
   try {
     await loadScript("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js");
@@ -1257,6 +1273,7 @@ document.getElementById("mCloudSaveBtn").addEventListener("click", ()=>{
 
 renderAll();
 initCloud();
+openLogin();
 </script>
 </body>
 </html>

@@ -4,6 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>FAY Cafe POS — نظام نقاط البيع</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<meta name="theme-color" content="#008582">
+<meta name="apple-mobile-web-app-title" content="FAY POS">
 <style>
 :root {
   --bg: #f2f7f7;
@@ -931,6 +936,7 @@ table.data-table tr:hover td { background: #f0f7f7; }
           </select>
           <input type="date" id="reportFrom" style="width:auto;display:none;" title="من تاريخ">
           <input type="date" id="reportTo" style="width:auto;display:none;" title="إلى تاريخ">
+          <button class="btn btn-dark btn-sm" id="btnViewFeedback">💬 تقييمات وشكاوى العملاء</button>
           <button class="btn btn-ghost btn-sm" id="btnExportOrdersCsv">📊 تصدير CSV / Excel</button>
         </div>
       </div>
@@ -1144,6 +1150,11 @@ table.data-table tr:hover td { background: #f0f7f7; }
             <div class="field" style="grid-column:1/-1;">
               <label>العنوان / التليفون (أسفل الاسم)</label>
               <input type="text" id="setCafeSub">
+              </div>
+              <div class="field" style="grid-column:1/-1;">
+                <label>رابط فورم التقييم / الشكاوى (يظهر كـ QR Code أسفل الريسيت)</label>
+                <input type="url" id="setFeedbackUrl" dir="ltr" style="text-align:left;" placeholder="https://forms.gle/...">
+              
             </div>
             <div class="field" style="grid-column:1/-1;">
               <label>رسالة ختامية أسفل الريسيت</label>
@@ -1328,8 +1339,7 @@ const DEFAULT_TABLES = [
 const DEFAULT_SETTINGS = {
   cafeName: "FAY Cafe",
   cafeSub: "شكراً لزيارتكم — الإسكندرية",
-  cafePhone: "012 12 04 13 39",
-  cafeSocial: "Facebook.com/FayCafe",
+  feedbackUrl: "https://yaseeneltabbakh.github.io/FAY-Cafe-POS/feedback.html",
   footer: "نتمنى لكم وقتاً سعيداً في FAY Cafe",
   paperWidth: "80",
   servicePct: 0,
@@ -1370,7 +1380,7 @@ function createInitialState() {
 }
 
 let state = loadState();
-let currentUser = state.users[0];
+let currentUser = state.users.find(u => u.role === "captain") || state.users[0];
 let activeTableId = "t1";
 let menuGroupOpen = true;
 let selectedCat = null;
@@ -2346,8 +2356,6 @@ function formatOrderNum(orderNo) {
 }
 function buildCustomerReceiptHtml(o) {
   const wClass = state.settings.paperWidth === "58" ? "w58" : "";
-  const phone = state.settings.cafePhone || "012 12 04 13 39";
-  const social = state.settings.cafeSocial || "Facebook.com/FayCafe";
   const sub = (o.subtotal !== undefined && o.subtotal !== null)
     ? Number(o.subtotal)
     : (o.items || []).reduce((s, it) => s + Number(it.price) * Number(it.qty), 0);
@@ -2402,6 +2410,12 @@ function buildCustomerReceiptHtml(o) {
         <span>Total</span>
         <span>${finalTotal.toFixed(2)}</span>
       </div>
+    </div>
+    <div class="r-solid-hr"></div>
+    <div class="r-center" style="direction:rtl;margin-top:4px;">
+      <div style="font-size:11.5px;font-weight:800;">رأيك يهمنا في FAY ✨</div>
+      <div style="font-size:10px;color:#333;margin-bottom:5px;">امسح الكود وقولنا اقتراحك أو أي ملاحظة</div>
+      <img src="https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=${encodeURIComponent(state.settings.feedbackUrl || 'https://yaseeneltabbakh.github.io/FAY-Cafe-POS/feedback.html')}" alt="QR" style="width:92px;height:92px;display:block;margin:0 auto 2px;border:1px solid #ddd;padding:3px;border-radius:6px;background:#fff;">
     </div>
   </div>`;
 }
@@ -2725,10 +2739,12 @@ function renderShifts() {
 
   const st = calcShiftStats(shift);
   const canSeeExpected = hasPerm("view_reports");
+  const openTblKeys = Object.keys(state.activeOrders).filter(k => k !== "void_table" && state.activeOrders[k] && state.activeOrders[k].items.length > 0);
+  const onFloorTotal = openTblKeys.reduce((s, k) => s + calcOrderTotals(state.activeOrders[k]).total, 0);
   document.getElementById("shiftKpis").innerHTML = canSeeExpected ? `
     <div class="card kpi-card"><div class="kpi-label">حالة الشفت</div><div class="kpi-value" style="font-size:18px;color:${shift?'var(--green)':'var(--red)'}">${shift ? `#${shift.id} (${shift.type})` : "مغلق"}</div><div class="kpi-sub">${shift ? `بداية ${fmtTime(shift.openedAt)} — ${esc(shift.openedBy)}` : "اضغط فتح شفت"}</div></div>
-    <div class="card kpi-card"><div class="kpi-label">مبيعات الكاش</div><div class="kpi-value">${money(st.cashSales)}</div><div class="kpi-sub">${st.ordersCount} فاتورة</div></div>
-    <div class="card kpi-card"><div class="kpi-label">مبيعات الفيزا</div><div class="kpi-value">${money(st.visaSales)}</div><div class="kpi-sub">إجمالي: ${money(st.totalSales)}</div></div>
+    <div class="card kpi-card"><div class="kpi-label">المحصل (كاش + فيزا)</div><div class="kpi-value" style="color:var(--green);">${money(st.totalSales)}</div><div class="kpi-sub">كاش ${money(st.cashSales)} • فيزا ${money(st.visaSales)}</div></div>
+    <div class="card kpi-card"><div class="kpi-label">على الترابيزات (متحاسبش)</div><div class="kpi-value" style="color:#d99a1e;">${money(onFloorTotal)}</div><div class="kpi-sub">${openTblKeys.length} ترابيزة مفتوحة • الإجمالي مع المحصل ${money(st.totalSales + onFloorTotal)}</div></div>
     <div class="card kpi-card"><div class="kpi-label">مصروفات الدرج</div><div class="kpi-value" style="color:var(--red);">${money(st.expensesTotal)}</div><div class="kpi-sub">عهدة بداية: ${shift ? money(shift.openingCash) : "0 ج"}</div></div>
     <div class="card kpi-card"><div class="kpi-label">المتوقع بالدرج الآن</div><div class="kpi-value" style="color:var(--accent);">${money(st.expectedCash)}</div><div class="kpi-sub">عهدة + كاش − مصروف</div></div>
   ` : `
@@ -3614,6 +3630,7 @@ function renderSettings() {
   // Printer / Cafe Settings
   document.getElementById("setCafeName").value = state.settings.cafeName;
   document.getElementById("setCafeSub").value = state.settings.cafeSub;
+  if (document.getElementById("setFeedbackUrl")) document.getElementById("setFeedbackUrl").value = state.settings.feedbackUrl || "";
   document.getElementById("setFooter").value = state.settings.footer;
   document.getElementById("setPaperWidth").value = state.settings.paperWidth;
   document.getElementById("setServicePct").value = state.settings.servicePct;
@@ -3670,6 +3687,7 @@ function openUserModal(user) {
 document.getElementById("btnSaveSettings").addEventListener("click", () => {
   state.settings.cafeName = document.getElementById("setCafeName").value.trim() || "FAY Cafe";
   state.settings.cafeSub = document.getElementById("setCafeSub").value.trim();
+  if (document.getElementById("setFeedbackUrl")) state.settings.feedbackUrl = document.getElementById("setFeedbackUrl").value.trim();
   state.settings.footer = document.getElementById("setFooter").value.trim();
   state.settings.paperWidth = document.getElementById("setPaperWidth").value;
   state.settings.servicePct = Math.max(0, Number(document.getElementById("setServicePct").value) || 0);
@@ -3952,11 +3970,53 @@ document.getElementById("btnCloudGuide").addEventListener("click", () => {
   `, `<button class="btn btn-primary" onclick="closeModal()">تمام</button>`);
 });
 
+
+const btnViewFb = document.getElementById("btnViewFeedback");
+if (btnViewFb) {
+  btnViewFb.addEventListener("click", async () => {
+    if (!hasPerm("view_reports")) return toast("متاح للإدارة فقط", "err");
+    openModal("💬 تقييمات وشكاوى العملاء", `<div style="text-align:center;padding:24px;color:var(--ink-2);">جاري تحميل التقييمات من السحابة...</div>`, `<button class="btn btn-ghost" onclick="closeModal()">إغلاق</button>`);
+    try {
+      if (!cloudDb) {
+        await initCloudSync();
+      }
+      if (!cloudDb) {
+        document.getElementById("modalBody").innerHTML = `<div style="text-align:center;padding:20px;color:var(--red);">تأكد من اتصال الإنترنت لفتح التقييمات</div>`;
+        return;
+      }
+      const snap = await cloudDb.collection("feedback").orderBy("createdAt", "desc").limit(100).get();
+      if (snap.empty) {
+        document.getElementById("modalBody").innerHTML = `<div style="text-align:center;padding:24px;color:var(--ink-3);">لا توجد تقييمات أو شكاوى مسجلة بعد</div>`;
+        return;
+      }
+      const items = snap.docs.map(d => d.data());
+      document.getElementById("modalBody").innerHTML = items.map(f => {
+        const stars = f.rating ? "★".repeat(f.rating) + "☆".repeat(5 - f.rating) : "—";
+        const badgeCls = f.type === "شكوى" ? "pill-red" : (f.type === "اقتراح" ? "pill-amber" : "pill-green");
+        return `<div style="border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:#fff;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+            <span class="pill ${badgeCls}">${esc(f.type || "ملاحظة")}</span>
+            <span style="color:#f5b301;font-size:15px;letter-spacing:1px;">${stars}</span>
+          </div>
+          <div style="font-size:13.5px;margin-bottom:4px;">${esc(f.message || "بدون نص")}</div>
+          <div style="font-size:11px;color:var(--ink-3);display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+            <span>${esc(f.name || "عميل")}${f.phone ? " • " + esc(f.phone) : ""}</span>
+            <span style="direction:ltr;">${fmtDateTime(f.createdAt)}</span>
+          </div>
+        </div>`;
+      }).join("");
+    } catch (e) {
+      document.getElementById("modalBody").innerHTML = `<div style="text-align:center;padding:20px;color:var(--red);">تعذر تحميل التقييمات الآن</div>`;
+    }
+  });
+}
+
 /* Init */
 renderTopbar();
 renderPOS();
 initIDB();
 initCloudSync();
+openLockScreen();
 </script>
 </body>
 </html>
