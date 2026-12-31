@@ -1464,9 +1464,13 @@ function renderLive() {
       const allSh = (state.shifts || []).slice().reverse();
       if (histCnt) histCnt.textContent = allSh.length + " شفت";
       histList.innerHTML = allSh.length ? allSh.slice(0, 20).map(s => {
-        const sPaid = state.orders.filter(o => o.shiftId === s.id && o.status === "paid");
+        const sAll = state.orders.filter(o => o.shiftId === s.id);
+        const sPaid = sAll.filter(o => o.status === "paid");
+        const sVoid = sAll.filter(o => o.status === "void");
         const sCash = sPaid.reduce((a, o) => a + (Number(o.cashAmt) || 0), 0);
         const sVisa = sPaid.reduce((a, o) => a + (Number(o.visaAmt) || 0), 0);
+        const sDisc = sPaid.reduce((a, o) => a + (Number(o.discountAmt) || 0), 0);
+        const sVoidSum = sVoid.reduce((a, o) => a + (Number(o.total) || 0), 0);
         const sExp = (s.expenses || []).reduce((a, e) => a + (Number(e.amount) || 0), 0);
         const expCash = (Number(s.openingCash) || 0) + sCash - sExp;
         const diff = (s.countedCash !== null && s.countedCash !== undefined) ? (Number(s.countedCash) - expCash) : null;
@@ -1476,19 +1480,78 @@ function renderLive() {
             <span class="pill ${s.status === "open" ? "pill-teal" : "pill-gray"}" style="font-size:10.5px;">${s.status === "open" ? "مفتوح" : "مغلق"}</span>
           </div>
           <div style="font-size:11.5px;color:var(--ink-2);margin-bottom:6px;">
-            المسؤول: <strong>${esc(s.openedBy || "-")}</strong> • ${fmtTime(s.openedAt)}${s.closedAt ? " ← " + fmtTime(s.closedAt) : ""}
+            المسؤول: <strong>${esc(s.openedBy || "-")}</strong> • <span dir="ltr">${fmtTime(s.openedAt)}${s.closedAt ? " → " + fmtTime(s.closedAt) : ""}</span>
           </div>
-          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;font-size:11.5px;margin-bottom:6px;">
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;font-size:11.5px;margin-bottom:4px;">
             <div>كاش: <strong>${money(sCash)}</strong></div>
             <div>فيزا: <strong>${money(sVisa)}</strong></div>
             <div>مصروف: <strong>${money(sExp)}</strong></div>
           </div>
-          <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;font-size:11.5px;margin-bottom:6px;padding-top:4px;border-top:1px dashed var(--border);">
+            <div>فواتير: <strong>${sPaid.length}</strong></div>
+            <div>خصومات: <strong>${money(sDisc)}</strong></div>
+            <div>فويد: <strong style="color:${sVoidSum>0?'var(--red)':'inherit'};">${money(sVoidSum)}</strong></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
             <span style="font-size:11.5px;font-weight:800;color:${diff===null?'var(--ink-3)':(diff<0?'var(--red)':'var(--green)')};">${diff===null ? "العجز/الزيادة: —" : ("العجز/الزيادة: " + money(diff))}</span>
-            <button class="btn btn-ghost m-toggle-sh-btn" data-sh-id="${s.id}" style="padding:4px 9px;font-size:11px;border:1px solid var(--border);width:auto;">🔄 تبديل النوع</button>
+            <div style="display:flex;gap:5px;">
+              <button class="btn btn-primary m-sh-orders-btn" data-sh-id="${s.id}" style="padding:4px 9px;font-size:11px;width:auto;">📋 الفواتير (${sAll.length})</button>
+              <button class="btn btn-ghost m-toggle-sh-btn" data-sh-id="${s.id}" style="padding:4px 9px;font-size:11px;border:1px solid var(--border);width:auto;">🔄 تبديل النوع</button>
+            </div>
           </div>
         </div>`;
       }).join("") : `<div style="color:var(--ink-3);font-size:12px;">لا توجد شفتات مسجلة بعد</div>`;
+      histList.querySelectorAll(".m-sh-orders-btn").forEach(b => b.addEventListener("click", () => {
+        const target = (state.shifts || []).find(x => x.id === Number(b.dataset.shId));
+        if (!target) return;
+        const sAll = state.orders.filter(o => o.shiftId === target.id);
+        const sPaid = sAll.filter(o => o.status === "paid");
+        const sVoid = sAll.filter(o => o.status === "void");
+        const sCash = sPaid.reduce((a, o) => a + (Number(o.cashAmt) || 0), 0);
+        const sVisa = sPaid.reduce((a, o) => a + (Number(o.visaAmt) || 0), 0);
+        const sDisc = sPaid.reduce((a, o) => a + (Number(o.discountAmt) || 0), 0);
+        const sVoidSum = sVoid.reduce((a, o) => a + (Number(o.total) || 0), 0);
+        const summaryBar = `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:8px;margin-bottom:10px;font-size:11.5px;text-align:center;">
+          <div><div style="color:var(--ink-3);">فواتير</div><strong>${sPaid.length}</strong></div>
+          <div><div style="color:var(--ink-3);">كاش</div><strong>${money(sCash)}</strong></div>
+          <div><div style="color:var(--ink-3);">فيزا</div><strong>${money(sVisa)}</strong></div>
+          <div><div style="color:var(--ink-3);">خصومات</div><strong>${money(sDisc)}</strong></div>
+          <div><div style="color:var(--ink-3);">فويد</div><strong style="color:${sVoidSum>0?'var(--red)':'inherit'};">${money(sVoidSum)}</strong></div>
+          <div><div style="color:var(--ink-3);">الإجمالي</div><strong style="color:var(--accent);">${money(sCash + sVisa)}</strong></div>
+        </div>`;
+        const listHtml = sAll.length ? sAll.map(o => {
+          const payLbl = o.paymentMethod === "cash" ? "كاش" : (o.paymentMethod === "visa" ? "فيزا" : "مقسم");
+          const itemsTxt = (o.items || []).map(it => `${esc(it.name)} ×${it.qty}`).join("، ");
+          return `<div class="m-sh-ord-item" data-no="${o.orderNo}" style="border:1px solid var(--border);border-radius:10px;padding:9px;margin-bottom:7px;cursor:pointer;font-size:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">
+              <span><strong style="color:var(--accent);">#${o.orderNo}</strong> • ${esc(o.tableName || "-")}</span>
+              <span class="pill ${o.status==='paid'?'pill-teal':'pill-red'}" style="font-size:10px;">${o.status==='paid'?'مدفوعة':'مرتجع'}</span>
+            </div>
+            <div style="color:var(--ink-2);font-size:11px;margin-bottom:3px;">
+              <span dir="ltr">${fmtTime(o.createdAt)}</span> • ${payLbl}${o.discountAmt > 0 ? " • خصم " + money(o.discountAmt) : ""}
+            </div>
+            <div style="font-size:11px;color:var(--ink-2);margin-bottom:3px;">
+              📝 ${esc(o.openedBy || o.servedBy || o.cashier || "-")} • 💰 ${esc(o.closedBy || o.cashier || "-")}
+            </div>
+            ${itemsTxt ? `<div style="font-size:11px;color:var(--ink-3);margin-bottom:4px;">${itemsTxt}</div>` : ""}
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong style="font-size:13px;">${money(o.total)}</strong>
+              <span style="font-size:11px;color:var(--accent);">عرض الريسيت 👁️</span>
+            </div>
+          </div>`;
+        }).join("") : `<div style="text-align:center;color:var(--ink-3);padding:16px;">لا توجد فواتير في هذا الشفت</div>`;
+        openSheet(`فواتير ${fmtShiftLabel(target)}`, summaryBar + listHtml, `<button class="btn btn-ghost" onclick="closeSheet()">إغلاق</button>`);
+        document.querySelectorAll(".m-sh-ord-item").forEach(row => row.addEventListener("click", () => {
+          const ord = state.orders.find(x => x.orderNo === Number(row.dataset.no));
+          if (!ord) return;
+          const canReprint = hasPerm("reprint_check");
+          openSheet("ريسيت فاتورة #" + ord.orderNo, `<div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:7px 10px;margin-bottom:8px;font-size:12px;text-align:center;">📝 كتب الأوردر: <strong>${esc(ord.openedBy||ord.servedBy||ord.cashier||"-")}</strong> | 💰 حاسب: <strong>${esc(ord.closedBy||ord.cashier||"-")}</strong></div><div style="padding:4px 0 8px;">${buildReceiptHtml(ord)}</div>`,
+            `<button class="btn btn-ghost" onclick="closeSheet()">إغلاق</button>` +
+            (canReprint ? `<button class="btn btn-primary" id="mOrdReprintBtn">🖨️ طباعة عند الكاشير</button>` : ""));
+          const rp = document.getElementById("mOrdReprintBtn");
+          if (rp) rp.addEventListener("click", () => { closeSheet(); sendPrintToCashier(ord); });
+        }));
+      }));
       histList.querySelectorAll(".m-toggle-sh-btn").forEach(b => b.addEventListener("click", () => {
         if (!currentUser || currentUser.role !== "owner") return;
         const target = (state.shifts || []).find(x => x.id === Number(b.dataset.shId));

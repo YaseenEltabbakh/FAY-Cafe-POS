@@ -3132,10 +3132,15 @@ function renderShifts() {
   const hBody = document.getElementById("shiftHistoryBody");
   hBody.innerHTML = state.shifts.slice().reverse().map(s => {
     const ss = calcShiftStats(s);
+    const sAll = state.orders.filter(o => o.shiftId === s.id);
+    const sPaid = sAll.filter(o => o.status === "paid");
+    const sVoid = sAll.filter(o => o.status === "void");
+    const sDisc = sPaid.reduce((a, o) => a + (Number(o.discountAmt) || 0), 0);
+    const sVoidSum = sVoid.reduce((a, o) => a + (Number(o.total) || 0), 0);
     const diff = s.countedCash !== null ? s.countedCash - ss.expectedCash : null;
     return `
       <tr>
-        <td style="font-size:12px;">${esc(fmtShiftLabel(s))}</td>
+        <td style="font-size:12px;">${esc(fmtShiftLabel(s))}<div style="font-size:11px;color:var(--ink-3);margin-top:2px;">فواتير: ${sPaid.length} • خصم: ${money(sDisc)} • فويد: ${money(sVoidSum)}</div></td>
         <td>${esc(fmtShiftOrd(s.type))}</td>
         <td>${esc(s.openedBy)}</td>
         <td style="font-size:11.5px;">${fmtDateTime(s.openedAt)}<br>${s.closedAt ? fmtDateTime(s.closedAt) : '<span class="pill pill-green">مفتوح</span>'}</td>
