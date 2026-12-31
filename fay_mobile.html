@@ -532,14 +532,15 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 
     <!-- 4. LIVE OWNER DASHBOARD -->
     <section class="view" id="v-live">
-      <div class="kpi-2" id="mLiveKpis"></div>
-      <div class="card">
-        <div style="font-weight:900;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
-          <span>الشفت الحالي</span>
-          <span style="font-size:11px;font-weight:700;color:var(--ink-2);background:var(--surface-2);padding:4px 8px;border-radius:8px;">التقفيل من الكمبيوتر فقط</span>
+      <div class="card" style="padding:12px 14px;margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <span style="font-weight:900;font-size:13.5px;">الشفت الحالي</span>
+          <span style="font-size:10.5px;font-weight:700;color:var(--ink-2);background:var(--surface-2);padding:3px 8px;border-radius:8px;">التقفيل من الكمبيوتر فقط</span>
         </div>
-        <div id="mShiftBox" style="font-size:13px;color:var(--ink-2);"></div>
+        <div id="mShiftBox" style="font-size:12.5px;color:var(--ink-2);"></div>
       </div>
+      <div class="card" id="mLiveKpis" style="padding:12px 14px;margin-bottom:10px;"></div>
+      <div class="card" id="mDailySummaryCard" style="display:none;padding:12px 14px;margin-bottom:10px;"></div>
       <div class="card" id="mShiftsHistoryCard" style="display:none;">
         <div style="font-weight:900;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
           <span>📅 سجل الشفتات (للمالك)</span>
@@ -1446,6 +1447,17 @@ function ensureCapLiveV1() {
   }
   state._capLiveV1 = true;
 }
+
+function findMatchingMorningShiftMob(eveningShift) {
+  if (!eveningShift) return null;
+  const evDate = eveningShift.openedAt ? new Date(eveningShift.openedAt).toLocaleDateString("en-GB") : "";
+  const all = (state.shifts || []).filter(s => s.id !== eveningShift.id && s.type === "صباحي");
+  const sameDay = all.filter(s => s.openedAt && new Date(s.openedAt).toLocaleDateString("en-GB") === evDate);
+  if (sameDay.length) return sameDay[sameDay.length - 1];
+  const evMs = eveningShift.openedAt ? new Date(eveningShift.openedAt).getTime() : Date.now();
+  const prev24 = all.filter(s => s.openedAt && (evMs - new Date(s.openedAt).getTime()) >= 0 && (evMs - new Date(s.openedAt).getTime()) <= 24 * 3600000);
+  return prev24.length ? prev24[prev24.length - 1] : null;
+}
 function renderLive() {
   ensureCapLiveV1();
   const sh = getShift();
@@ -1458,19 +1470,103 @@ function renderLive() {
   const collected = cash + visa;
   const canRep = hasPerm("view_reports") || hasPerm("view_live");
   document.getElementById("mLiveKpis").innerHTML = canRep ? `
-    <div class="kpi"><div class="kpi-l">المحصل (مدفوع)</div><div class="kpi-v" style="color:var(--green);">${money(collected)}</div></div>
-    <div class="kpi"><div class="kpi-l">على الترابيزات (متحاسبش)</div><div class="kpi-v" style="color:#d99a1e;">${money(onFloor)}</div></div>
-    <div class="kpi"><div class="kpi-l">كاش</div><div class="kpi-v">${money(cash)}</div></div>
-    <div class="kpi"><div class="kpi-l">فيزا</div><div class="kpi-v">${money(visa)}</div></div>
-    <div class="kpi" style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;">
-      <div><div class="kpi-l">إجمالي الشفت بالمفتوح</div><div style="font-size:11px;color:var(--ink-3);">${openCnt} ترابيزة مفتوحة الآن</div></div>
-      <div class="kpi-v" style="color:var(--accent);">${money(collected + onFloor)}</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid var(--border);">
+      <div>
+        <div style="font-size:12px;color:var(--ink-2);font-weight:700;">إجمالي الشفت بالمفتوح</div>
+        <div style="font-size:11px;color:var(--ink-3);">${openCnt} ترابيزة مفتوحة الآن</div>
+      </div>
+      <div style="font-size:24px;font-weight:900;color:var(--accent);">${money(collected + onFloor)}</div>
     </div>
-  ` : `<div class="kpi" style="grid-column:1/-1;"><div class="kpi-l">وضع الشفت</div><div class="kpi-v" style="font-size:16px;">جرد أعمى للدرج</div></div>`;
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      <div style="background:var(--surface-2);border-radius:10px;padding:8px 10px;">
+        <div style="font-size:11px;color:var(--ink-2);">المحصل (مدفوع)</div>
+        <div style="font-size:16px;font-weight:900;color:var(--green);margin-top:2px;">${money(collected)}</div>
+      </div>
+      <div style="background:var(--surface-2);border-radius:10px;padding:8px 10px;">
+        <div style="font-size:11px;color:var(--ink-2);">على الترابيزات</div>
+        <div style="font-size:16px;font-weight:900;color:#d99a1e;margin-top:2px;">${money(onFloor)}</div>
+      </div>
+      <div style="background:var(--surface-2);border-radius:10px;padding:8px 10px;">
+        <div style="font-size:11px;color:var(--ink-2);">كاش</div>
+        <div style="font-size:16px;font-weight:900;margin-top:2px;">${money(cash)}</div>
+      </div>
+      <div style="background:var(--surface-2);border-radius:10px;padding:8px 10px;">
+        <div style="font-size:11px;color:var(--ink-2);">فيزا</div>
+        <div style="font-size:16px;font-weight:900;margin-top:2px;">${money(visa)}</div>
+      </div>
+    </div>
+  ` : `<div style="text-align:center;padding:8px;font-weight:700;color:var(--ink-2);">جرد أعمى للدرج</div>`;
+  const dsCard = document.getElementById("mDailySummaryCard");
+  if (dsCard) {
+    if (canRep && sh && sh.type === "مسائي") {
+      const mSh = findMatchingMorningShiftMob(sh);
+      const mOrd = mSh ? state.orders.filter(o => o.shiftId === mSh.id && o.status === "paid") : [];
+      const mCash = mOrd.reduce((s, o) => s + (Number(o.cashAmt) || 0), 0);
+      const mVisa = mOrd.reduce((s, o) => s + (Number(o.visaAmt) || 0), 0);
+      const mTot = mCash + mVisa;
+      const dayCash = mCash + cash;
+      const dayVisa = mVisa + visa;
+      const dayTot = dayCash + dayVisa;
+      dsCard.style.display = "block";
+      const mClosed = Boolean(mSh && mSh.status === "closed");
+      const mUnpaidTxt = mClosed ? `<span style="color:var(--green);font-weight:800;">مغلق ✓</span>` : (mSh ? `<span style="color:#d99a1e;font-weight:800;">—</span>` : `<span style="color:var(--ink-3);">—</span>`);
+      const evUnpaidTxt = onFloor > 0 ? `<span style="color:#d99a1e;font-weight:800;">${money(onFloor)}</span>` : `<span style="color:var(--green);font-weight:800;">كله محصل ✓</span>`;
+      const dayUnpaidTxt = onFloor > 0 ? `<span style="color:#d99a1e;font-weight:900;">${money(onFloor)}</span>` : `<span style="color:var(--green);font-weight:900;">كله محصل ✓</span>`;
+      dsCard.innerHTML = `
+        <div style="font-weight:900;font-size:13.5px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
+          <span>📅 ملخص اليوم</span>
+          <span style="font-size:10.5px;font-weight:700;color:var(--accent);background:var(--accent-soft);padding:2px 8px;border-radius:8px;">صباحي + مسائي</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table style="width:100%;border-collapse:collapse;font-size:11.5px;">
+            <thead>
+              <tr style="color:var(--ink-3);font-size:10.5px;border-bottom:1px solid var(--border);">
+                <th style="text-align:right;padding:5px 2px;font-weight:700;">الشفت</th>
+                <th style="text-align:center;padding:5px 2px;font-weight:700;">كاش</th>
+                <th style="text-align:center;padding:5px 2px;font-weight:700;">فيزا</th>
+                <th style="text-align:center;padding:5px 2px;font-weight:700;">محصل</th>
+                <th style="text-align:left;padding:5px 2px;font-weight:700;">غير محصل</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr style="border-bottom:1px dashed var(--border);">
+                <td style="padding:7px 2px;font-weight:700;white-space:nowrap;">☀️ الصباحي</td>
+                <td style="text-align:center;padding:7px 2px;">${money(mCash)}</td>
+                <td style="text-align:center;padding:7px 2px;">${money(mVisa)}</td>
+                <td style="text-align:center;padding:7px 2px;font-weight:800;">${money(mTot)}</td>
+                <td style="text-align:left;padding:7px 2px;white-space:nowrap;">${mUnpaidTxt}</td>
+              </tr>
+              <tr style="border-bottom:1px solid var(--border);">
+                <td style="padding:7px 2px;font-weight:700;white-space:nowrap;">🌙 المسائي</td>
+                <td style="text-align:center;padding:7px 2px;">${money(cash)}</td>
+                <td style="text-align:center;padding:7px 2px;">${money(visa)}</td>
+                <td style="text-align:center;padding:7px 2px;font-weight:800;">${money(collected)}</td>
+                <td style="text-align:left;padding:7px 2px;white-space:nowrap;">${evUnpaidTxt}</td>
+              </tr>
+              <tr style="background:var(--accent-soft);color:var(--accent);">
+                <td style="padding:8px 5px;font-weight:900;border-radius:0 8px 8px 0;white-space:nowrap;">📊 اليوم</td>
+                <td style="text-align:center;padding:8px 2px;font-weight:800;">${money(dayCash)}</td>
+                <td style="text-align:center;padding:8px 2px;font-weight:800;">${money(dayVisa)}</td>
+                <td style="text-align:center;padding:8px 2px;font-weight:900;">${money(dayTot)}</td>
+                <td style="text-align:left;padding:8px 5px;border-radius:8px 0 0 8px;white-space:nowrap;">${dayUnpaidTxt}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:7px;border-top:1px dashed var(--border);font-size:12px;">
+          <span style="color:var(--ink-2);font-weight:700;">إجمالي اليوم بالمفتوح</span>
+          <strong style="color:var(--accent);font-size:14px;">${money(dayTot + onFloor)}</strong>
+        </div>
+      `;
+    } else {
+      dsCard.style.display = "none";
+      dsCard.innerHTML = "";
+    }
+  }
   const isOwnerLive = Boolean(currentUser && (currentUser.role === "owner" || currentUser.role === "manager"));
   document.getElementById("mShiftBox").innerHTML = sh
     ? `<div style="font-weight:800;color:var(--ink);margin-bottom:4px;">${esc(fmtShiftLabel(sh))}</div>
-       <div style="font-size:12px;">بداية ${fmtTime(sh.openedAt)} • فتحه: <strong>${esc(sh.openedBy || "-")}</strong></div>` +
+       <div style="font-size:12px;">بداية: <span dir="ltr" style="display:inline-block;">${fmtTime(sh.openedAt)}</span> • فتحه: <strong>${esc(sh.openedBy || "-")}</strong></div>` +
       (isOwnerLive ? `<button class="btn btn-ghost" id="mToggleCurShiftBtn" style="margin-top:8px;padding:7px 12px;font-size:12px;border:1px solid var(--border);width:auto;">🔄 تغيير إلى ${sh.type === "صباحي" ? "الشفت الثاني (مسائي)" : "الشفت الأول (صباحي)"}</button>` : "")
     : "لا يوجد شفت مفتوح";
   const mTogCur = document.getElementById("mToggleCurShiftBtn");
