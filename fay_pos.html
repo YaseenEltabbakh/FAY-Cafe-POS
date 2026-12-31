@@ -940,7 +940,6 @@ table.data-table tr:hover td { background: #f0f7f7; }
       <div class="card panel">
         <div class="panel-title">
           <span>سجل الشفتات السابقة</span>
-          <button class="btn btn-ghost btn-sm" id="btnCopyDailySummary">📋 نسخ ملخص اليوم لشيت Decamber 26</button>
         </div>
         <div class="table-wrap">
           <table class="data-table">
@@ -1019,6 +1018,20 @@ table.data-table tr:hover td { background: #f0f7f7; }
         </label>
         <button class="btn btn-ghost btn-sm" id="posTestSheetBtn" style="border:1px solid var(--border);">🧪 اختبار إرسال للشيت</button>
         <span class="muted" style="font-size:12px;direction:ltr;" id="posAttCoordsTxt"></span>
+      </div>
+      <div style="border-top:1px dashed var(--border);margin-top:12px;padding-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+        <input type="text" id="posAttLocLabelInput" placeholder="اسم الموقع (مثال: FAY Cafe — كامب شيزار)" style="min-width:210px;">
+        <input type="text" id="posAttLocPasteInput" placeholder="الصق إحداثيات (31.21, 29.92) أو رابط Google Maps" style="min-width:240px;direction:ltr;">
+        <input type="number" step="any" id="posAttLocLatInput" placeholder="Lat" style="width:115px;direction:ltr;">
+        <input type="number" step="any" id="posAttLocLngInput" placeholder="Lng" style="width:115px;direction:ltr;">
+        <button class="btn btn-dark btn-sm" id="posAttSaveLocBtn">💾 حفظ الموقع</button>
+        <button class="btn btn-primary btn-sm" id="posAttSetHereBtn">📌 اعتماد موقعي الحالي</button>
+        <a id="posAttOpenMapLink" href="#" target="_blank" rel="noopener" class="btn btn-ghost btn-sm" style="border:1px solid var(--border);text-decoration:none;">🗺️ فتح الخريطة</a>
+      </div>
+      <div style="border-top:1px dashed var(--border);margin-top:12px;padding-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+        <span style="font-size:12.5px;font-weight:700;white-space:nowrap;">🔗 رابط Google Sheet (Apps Script):</span>
+        <input type="url" id="posAttSheetUrlInput" placeholder="https://script.google.com/macros/s/.../exec" style="flex:1;min-width:280px;direction:ltr;">
+        <button class="btn btn-dark btn-sm" id="posAttSaveSheetUrlBtn">💾 حفظ الرابط</button>
       </div>
 
       <div style="border-top:1px solid var(--border);margin-top:14px;padding-top:12px;">
@@ -3233,29 +3246,6 @@ document.getElementById("btnAddExpense").addEventListener("click", () => {
   saveState(); renderShifts(); toast("تم تسجيل المصروف من الدرج", "ok");
 });
 
-document.getElementById("btnCopyDailySummary").addEventListener("click", () => {
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const todayShifts = state.shifts.filter(s => s.openedAt.slice(0, 10) === todayStr);
-  let mCash = 0, mVisa = 0, eCash = 0, eVisa = 0, exp = 0;
-  todayShifts.forEach(s => {
-    const st = calcShiftStats(s);
-    if (s.type === "صباحي") { mCash += st.cashSales; mVisa += st.visaSales; }
-    else { eCash += st.cashSales; eVisa += st.visaSales; }
-    exp += st.expensesTotal;
-  });
-  const text = `تاريخ: ${todayStr}\nصباحي كاش: ${mCash}\nصباحي فيزا: ${mVisa}\nمسائي كاش: ${eCash}\nمسائي فيزا: ${eVisa}\nالمصروف: ${exp}\nالإجمالي: ${mCash+mVisa+eCash+eVisa}`;
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(() => toast("تم نسخ ملخص اليوم للحافظة", "ok")).catch(() => fallbackCopy(text));
-  } else fallbackCopy(text);
-});
-
-function fallbackCopy(text) {
-  const ta = document.createElement("textarea");
-  ta.value = text; document.body.appendChild(ta); ta.select();
-  try { document.execCommand("copy"); toast("تم نسخ ملخص اليوم", "ok"); } catch (e) {}
-  ta.remove();
-}
-
 /* REPORTS VIEW */
 function getFilteredReportOrders() {
   const filter = document.getElementById("reportFilter").value;
@@ -4433,7 +4423,7 @@ if (btnViewFb) {
 
 
 /* === PC ATTENDANCE (No GPS Needed + Synced with Mobile) === */
-const DEFAULT_ATT_SHEET_URL_PC = "https://script.google.com/macros/s/AKfycbxQVXUSpIjqMg6T3_KRQboOoUqOCsZgJWmU8GlZ3RHuPfm3raUaiu-rLzBSt3RrsBdA6A/exec";
+const DEFAULT_ATT_SHEET_URL_PC = "https://script.google.com/macros/s/AKfycbxdjJWlgAdRkUrt05XIJgIseVea-AV6RD0gDpdxstG-7cZ7t13dbGyohJqUDxgkcU_L/exec";
 function pushAttendToSheetPC(rec, showFeedback) {
   try {
     const url = (state.attendanceConfig && state.attendanceConfig.sheetWebhookUrl) || DEFAULT_ATT_SHEET_URL_PC;
@@ -4495,6 +4485,9 @@ function ensureAttState() {
     state.attendanceConfig.label = DEFAULT_ATT_CFG_PC.label;
     state.attendanceConfig.lat = DEFAULT_ATT_CFG_PC.lat;
     state.attendanceConfig.lng = DEFAULT_ATT_CFG_PC.lng;
+  }
+  if (state.attendanceConfig && String(state.attendanceConfig.sheetWebhookUrl || "").includes("AKfycbxQVXUSpIjqMg6T3")) {
+    state.attendanceConfig.sheetWebhookUrl = "https://script.google.com/macros/s/AKfycbxdjJWlgAdRkUrt05XIJgIseVea-AV6RD0gDpdxstG-7cZ7t13dbGyohJqUDxgkcU_L/exec";
   }
   if (!Array.isArray(state.attendance)) state.attendance = [];
 }
@@ -4617,6 +4610,16 @@ function renderAttendPC() {
     document.getElementById("posAttRadiusInput").value = cfg.radius || 50;
     document.getElementById("posAttDemoToggle").checked = Boolean(cfg.demoMode);
     document.getElementById("posAttCoordsTxt").textContent = `${cfg.label || "Cafe"} (${Number(cfg.lat).toFixed(5)}, ${Number(cfg.lng).toFixed(5)})`;
+    const plbl = document.getElementById("posAttLocLabelInput");
+    const plat = document.getElementById("posAttLocLatInput");
+    const plng = document.getElementById("posAttLocLngInput");
+    const pmap = document.getElementById("posAttOpenMapLink");
+    if (plbl && document.activeElement !== plbl) plbl.value = cfg.label || "";
+    if (plat && document.activeElement !== plat) plat.value = Number(cfg.lat).toFixed(6);
+    if (plng && document.activeElement !== plng) plng.value = Number(cfg.lng).toFixed(6);
+    if (pmap) pmap.href = `https://www.google.com/maps?q=${Number(cfg.lat)},${Number(cfg.lng)}`;
+    const psh = document.getElementById("posAttSheetUrlInput");
+    if (psh && document.activeElement !== psh) psh.value = cfg.sheetWebhookUrl || DEFAULT_ATT_SHEET_URL_PC;
     renderDeviceLocksPC();
   }
 }
@@ -4674,6 +4677,18 @@ function doPunchPC(type) {
   });
 }
 document.getElementById("posAttCheckGpsBtn").addEventListener("click", () => readGpsPC());
+document.getElementById("posAttSaveSheetUrlBtn").addEventListener("click", () => {
+  if (!currentUser || currentUser.role !== "owner") return;
+  ensureAttState();
+  const u = (document.getElementById("posAttSheetUrlInput").value || "").trim();
+  if (!u || !u.startsWith("https://")) {
+    toast("الصق رابط Apps Script يبدأ بـ https://", "err");
+    return;
+  }
+  state.attendanceConfig.sheetWebhookUrl = u;
+  saveState();
+  toast("تم حفظ رابط الشيت وتحديثه على كل الأجهزة ✅", "ok");
+});
 document.getElementById("posTestSheetBtn").addEventListener("click", () => {
   pushAttendToSheetPC({
     name: currentUser.name + " (اختبار)",
@@ -4725,6 +4740,68 @@ document.getElementById("posManualOutBtn").addEventListener("click", () => doMan
 
 document.getElementById("posAttInBtn").addEventListener("click", () => doPunchPC("in"));
 document.getElementById("posAttOutBtn").addEventListener("click", () => doPunchPC("out"));
+function parseLatLngSmartPC(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return null;
+  let m = s.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+  if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
+  m = s.match(/@(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/);
+  if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
+  m = s.match(/[?&](?:q|ll|destination)=(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/);
+  if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
+  m = s.match(/(-?\d{1,3}\.\d+)\s*[,\s]+\s*(-?\d{1,3}\.\d+)/);
+  if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
+  return null;
+}
+document.getElementById("posAttLocPasteInput").addEventListener("input", e => {
+  const parsed = parseLatLngSmartPC(e.target.value);
+  if (parsed && Math.abs(parsed.lat) <= 90 && Math.abs(parsed.lng) <= 180) {
+    document.getElementById("posAttLocLatInput").value = parsed.lat.toFixed(6);
+    document.getElementById("posAttLocLngInput").value = parsed.lng.toFixed(6);
+    toast("تم استخراج الإحداثيات بنجاح ✅", "ok");
+  }
+});
+document.getElementById("posAttSaveLocBtn").addEventListener("click", () => {
+  if (!currentUser || currentUser.role !== "owner") return;
+  ensureAttState();
+  const pasteVal = document.getElementById("posAttLocPasteInput").value.trim();
+  if (pasteVal) {
+    const parsed = parseLatLngSmartPC(pasteVal);
+    if (parsed) {
+      document.getElementById("posAttLocLatInput").value = parsed.lat.toFixed(6);
+      document.getElementById("posAttLocLngInput").value = parsed.lng.toFixed(6);
+    }
+  }
+  const lat = parseFloat(document.getElementById("posAttLocLatInput").value);
+  const lng = parseFloat(document.getElementById("posAttLocLngInput").value);
+  if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+    toast("أدخل إحداثيات صحيحة أو الصق رابط Google Maps كامل", "err");
+    return;
+  }
+  const lbl = document.getElementById("posAttLocLabelInput").value.trim() || state.attendanceConfig.label || "FAY Cafe";
+  state.attendanceConfig.label = lbl;
+  state.attendanceConfig.lat = lat;
+  state.attendanceConfig.lng = lng;
+  document.getElementById("posAttLocPasteInput").value = "";
+  lastGpsPC = null;
+  saveState();
+  renderAttendPC();
+  toast("تم حفظ موقع الكافيه وتحديثه على كل الأجهزة ✅", "ok");
+});
+document.getElementById("posAttSetHereBtn").addEventListener("click", () => {
+  if (!currentUser || currentUser.role !== "owner") return;
+  readGpsPC(gps => {
+    if (!gps) return;
+    ensureAttState();
+    state.attendanceConfig.lat = gps.lat;
+    state.attendanceConfig.lng = gps.lng;
+    const lbl = document.getElementById("posAttLocLabelInput").value.trim();
+    if (lbl) state.attendanceConfig.label = lbl;
+    saveState();
+    renderAttendPC();
+    toast("تم اعتماد موقعك الحالي كموقع الكافيه ✅", "ok");
+  });
+});
 document.getElementById("posAttSaveRadiusBtn").addEventListener("click", () => {
   ensureAttState();
   const r = Math.max(10, Math.min(500, Number(document.getElementById("posAttRadiusInput").value) || 50));
