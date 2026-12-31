@@ -4582,6 +4582,7 @@ function renderAttendPC() {
           rec.note = "معدّل - " + currentUser.name;
           recalcAttDurationsPC(rec.name);
           saveState();
+          pushAttendToSheetPC({ action: "update", updates: state.attendance.filter(x => x.name === rec.name) });
           closeModal();
           renderAttendPC();
           toast("تم تعديل الوقت بنجاح ✓");
@@ -4594,11 +4595,16 @@ function renderAttendPC() {
         openModal("تأكيد مسح الحركة", `<div style="padding:8px 0;font-size:14px;">هل أنت متأكد من مسح <strong>${rec.type==="in"?"حضور":"انصراف"} ${esc(rec.name)}</strong> الساعة <strong style="direction:ltr;">${fmtTime(rec.ts)}</strong>؟</div>`,
           `<button class="btn btn-ghost" onclick="closeModal()">إلغاء</button><button class="btn btn-red" id="posConfirmDelAtt">🗑️ مسح</button>`, "narrow");
         document.getElementById("posConfirmDelAtt").addEventListener("click", () => {
+          const delTs = rec ? rec.ts : "";
+          const delName = rec ? rec.name : "";
           state.attendance = state.attendance.filter(x => x.id !== rid);
+          if (delName) recalcAttDurationsPC(delName);
           saveState();
+          pushAttendToSheetPC({ action: "delete", id: rid, ts: delTs });
+          if (delName) pushAttendToSheetPC({ action: "update", updates: state.attendance.filter(x => x.name === delName) });
           closeModal();
           renderAttendPC();
-          toast("تم مسح الحركة ✓");
+          toast("تم مسح الحركة من الموقع والشيت ✓");
         });
       }));
     }

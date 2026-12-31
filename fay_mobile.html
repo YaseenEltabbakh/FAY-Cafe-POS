@@ -1881,6 +1881,7 @@ function renderAttend() {
           rec.note = "معدّل - " + currentUser.name;
           recalcAttDurations(rec.name);
           saveState();
+          pushAttendToSheet({ action: "update", updates: state.attendance.filter(x => x.name === rec.name) });
           closeSheet();
           renderAttend();
           toast("تم تعديل الوقت بنجاح ✓");
@@ -1893,11 +1894,16 @@ function renderAttend() {
         openSheet("تأكيد مسح الحركة", `<div style="padding:10px 0;font-size:13.5px;">هل أنت متأكد من مسح <strong>${rec.type==="in"?"حضور":"انصراف"} ${esc(rec.name)}</strong> الساعة <strong style="direction:ltr;">${fmtTime(rec.ts)}</strong>؟</div>`,
           `<button class="btn btn-ghost" onclick="closeSheet()">إلغاء</button><button class="btn btn-red" id="mobConfirmDelAtt">🗑️ مسح</button>`);
         document.getElementById("mobConfirmDelAtt").addEventListener("click", () => {
+          const delTs = rec ? rec.ts : "";
+          const delName = rec ? rec.name : "";
           state.attendance = state.attendance.filter(x => x.id !== rid);
+          if (delName) recalcAttDurations(delName);
           saveState();
+          pushAttendToSheet({ action: "delete", id: rid, ts: delTs });
+          if (delName) pushAttendToSheet({ action: "update", updates: state.attendance.filter(x => x.name === delName) });
           closeSheet();
           renderAttend();
-          toast("تم مسح الحركة ✓");
+          toast("تم مسح الحركة من الموقع والشيت ✓");
         });
       }));
     }
