@@ -894,6 +894,7 @@ table.data-table tr:hover td { background: #f0f7f7; }
         <div class="section-title">إدارة الشفتات والدرج</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn btn-primary" id="btnOpenShift">▶️ فتح شفت جديد</button>
+          <button class="btn btn-ghost" id="btnToggleShiftType" style="border:1px solid var(--border);display:none;">🔄 تغيير نوع الشفت</button>
           <button class="btn btn-red" id="btnCloseShift">⏹️ تقفيل الشفت الحالي</button>
         </div>
       </div>
@@ -1052,6 +1053,17 @@ table.data-table tr:hover td { background: #f0f7f7; }
           <select id="posManualEmp" style="min-width:180px;"></select>
           <button class="btn btn-green btn-sm" id="posManualInBtn">✅ تسجيل حضور</button>
           <button class="btn btn-red btn-sm" id="posManualOutBtn">🏁 تسجيل انصراف</button>
+        </div>
+      </div>
+
+      <div style="border-top:1px solid var(--border);margin-top:14px;padding-top:12px;">
+        <h4 style="margin:0 0 8px;font-size:14px;">⏱️ إضافة أوفر تايم لموظف (للمالك فقط)</h4>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <select id="posOtEmp" style="min-width:160px;"></select>
+          <input type="number" id="posOtHours" min="0.25" max="12" step="0.25" value="1" placeholder="عدد الساعات" style="width:105px;direction:ltr;text-align:center;">
+          <span class="muted" style="font-size:12.5px;">ساعة</span>
+          <input type="text" id="posOtNote" placeholder="ملاحظة اختيارية (مثلاً: تقفيل متأخر)" style="min-width:190px;">
+          <button class="btn btn-dark btn-sm" id="posAddOtBtn">➕ إضافة أوفر تايم</button>
         </div>
       </div>
     </div>
@@ -1741,6 +1753,21 @@ function updateClock() {
 setInterval(updateClock, 1000);
 updateClock();
 
+function getNextAutoShiftType() {
+  const closed = (state.shifts || []).filter(s => s.status === "closed");
+  if (!closed.length) return "صباحي";
+  const last = closed[closed.length - 1];
+  return last.type === "صباحي" ? "مسائي" : "صباحي";
+}
+function fmtShiftOrd(type) {
+  return type === "مسائي" ? "الشفت الثاني (مسائي)" : "الشفت الأول (صباحي)";
+}
+function fmtShiftLabel(shift) {
+  if (!shift) return "لا يوجد شفت";
+  const d = shift.openedAt ? fmtReceiptDate(shift.openedAt) : "";
+  const ord = fmtShiftOrd(shift.type);
+  return d ? `يوم ${d} — ${ord}` : ord;
+}
 function renderTopbar() {
   document.getElementById("currentUserName").textContent = currentUser.name;
   document.getElementById("currentUserRole").textContent = ROLES[currentUser.role].label;
@@ -1748,7 +1775,7 @@ function renderTopbar() {
   const pill = document.getElementById("shiftPill");
   if (shift) {
     pill.className = "shift-pill";
-    pill.textContent = `شفت #${shift.id} (${shift.type})`;
+    pill.textContent = fmtShiftLabel(shift);
   } else {
     pill.className = "shift-pill closed";
     pill.textContent = "لا يوجد شفت مفتوح";
@@ -2674,7 +2701,7 @@ function buildZReportHtml(shift) {
       <span class="en-dt">${repDateStr}</span>
     </div>
     <div class="r-z-outer">
-      <div class="r-z-shift-title">${esc(shift.type || "الشفت")}</div>
+      <div class="r-z-shift-title">${esc(fmtShiftLabel(shift))}</div>
       ${staffList.map(sf => `
         <div class="r-z-staff-box">${esc(sf.name)}</div>
         <div class="r-z-row"><span>عدد الأوردرات</span><span class="val">${sf.count}</span></div>
@@ -3048,19 +3075,25 @@ function renderShifts() {
   const shift = getCurrentShift();
   document.getElementById("btnOpenShift").disabled = Boolean(shift) || !hasPerm("manage_shift");
   document.getElementById("btnCloseShift").disabled = !shift || !hasPerm("manage_shift");
+  const togBtn = document.getElementById("btnToggleShiftType");
+  if (togBtn) {
+    const showTog = Boolean(shift && currentUser && currentUser.role === "owner");
+    togBtn.style.display = showTog ? "" : "none";
+    if (showTog) togBtn.textContent = `🔄 تغيير إلى ${shift.type === "صباحي" ? "الشفت الثاني (مسائي)" : "الشفت الأول (صباحي)"}`;
+  }
 
   const st = calcShiftStats(shift);
   const canSeeExpected = hasPerm("view_reports");
   const openTblKeys = Object.keys(state.activeOrders).filter(k => k !== "void_table" && state.activeOrders[k] && state.activeOrders[k].items.length > 0);
   const onFloorTotal = openTblKeys.reduce((s, k) => s + calcOrderTotals(state.activeOrders[k]).total, 0);
   document.getElementById("shiftKpis").innerHTML = canSeeExpected ? `
-    <div class="card kpi-card"><div class="kpi-label">حالة الشفت</div><div class="kpi-value" style="font-size:18px;color:${shift?'var(--green)':'var(--red)'}">${shift ? `#${shift.id} (${shift.type})` : "مغلق"}</div><div class="kpi-sub">${shift ? `بداية ${fmtTime(shift.openedAt)} — ${esc(shift.openedBy)}` : "اضغط فتح شفت"}</div></div>
+    <div class="card kpi-card"><div class="kpi-label">حالة الشفت</div><div class="kpi-value" style="font-size:18px;color:${shift?'var(--green)':'var(--red)'}">${shift ? fmtShiftOrd(shift.type) : "مغلق"}</div><div class="kpi-sub">${shift ? `بداية ${fmtTime(shift.openedAt)} — ${esc(shift.openedBy)}` : "اضغط فتح شفت"}</div></div>
     <div class="card kpi-card"><div class="kpi-label">المحصل (كاش + فيزا)</div><div class="kpi-value" style="color:var(--green);">${money(st.totalSales)}</div><div class="kpi-sub">كاش ${money(st.cashSales)} • فيزا ${money(st.visaSales)}</div></div>
     <div class="card kpi-card"><div class="kpi-label">على الترابيزات (متحاسبش)</div><div class="kpi-value" style="color:#d99a1e;">${money(onFloorTotal)}</div><div class="kpi-sub">${openTblKeys.length} ترابيزة مفتوحة • الإجمالي مع المحصل ${money(st.totalSales + onFloorTotal)}</div></div>
     <div class="card kpi-card"><div class="kpi-label">مصروفات الدرج</div><div class="kpi-value" style="color:var(--red);">${money(st.expensesTotal)}</div><div class="kpi-sub">عهدة بداية: ${shift ? money(shift.openingCash) : "0 ج"}</div></div>
     <div class="card kpi-card"><div class="kpi-label">المتوقع بالدرج الآن</div><div class="kpi-value" style="color:var(--accent);">${money(st.expectedCash)}</div><div class="kpi-sub">عهدة + كاش − مصروف</div></div>
   ` : `
-    <div class="card kpi-card"><div class="kpi-label">حالة الشفت</div><div class="kpi-value" style="font-size:18px;color:${shift?'var(--green)':'var(--red)'}">${shift ? `#${shift.id} (${shift.type})` : "مغلق"}</div><div class="kpi-sub">${shift ? `بداية ${fmtTime(shift.openedAt)} — ${esc(shift.openedBy)}` : "اضغط فتح شفت"}</div></div>
+    <div class="card kpi-card"><div class="kpi-label">حالة الشفت</div><div class="kpi-value" style="font-size:18px;color:${shift?'var(--green)':'var(--red)'}">${shift ? fmtShiftOrd(shift.type) : "مغلق"}</div><div class="kpi-sub">${shift ? `بداية ${fmtTime(shift.openedAt)} — ${esc(shift.openedBy)}` : "اضغط فتح شفت"}</div></div>
     <div class="card kpi-card"><div class="kpi-label">مصروفات الدرج المسجلة</div><div class="kpi-value" style="color:var(--red);">${money(st.expensesTotal)}</div><div class="kpi-sub">عهدة بداية: ${shift ? money(shift.openingCash) : "0 ج"}</div></div>
     <div class="card kpi-card"><div class="kpi-label">وضع تقفيل الشفت</div><div class="kpi-value" style="font-size:16px;color:var(--accent);">جرد فعلي للدرج</div><div class="kpi-sub">عدّ الكاش وأدخله عند التقفيل</div></div>
   `;
@@ -3096,15 +3129,15 @@ function renderShifts() {
     const diff = s.countedCash !== null ? s.countedCash - ss.expectedCash : null;
     return `
       <tr>
-        <td>#${s.id}</td>
-        <td>${esc(s.type)}</td>
+        <td style="font-size:12px;">${esc(fmtShiftLabel(s))}</td>
+        <td>${esc(fmtShiftOrd(s.type))}</td>
         <td>${esc(s.openedBy)}</td>
         <td style="font-size:11.5px;">${fmtDateTime(s.openedAt)}<br>${s.closedAt ? fmtDateTime(s.closedAt) : '<span class="pill pill-green">مفتوح</span>'}</td>
         <td>${money(ss.cashSales)}</td>
         <td>${money(ss.visaSales)}</td>
         <td>${money(ss.expensesTotal)}</td>
         <td style="font-weight:800;color:${!canSeeExpected?'var(--ink-3)':(diff===null?'var(--ink-3)':(diff<0?'var(--red)':'var(--green)'))}">${!canSeeExpected?'🔒':(diff===null?'—':money(diff))}</td>
-        <td>${canSeeExpected ? `<div style="display:flex;gap:4px;flex-wrap:wrap;"><button class="btn btn-ghost btn-sm view-sh-orders-btn" data-id="${s.id}">📋 فواتير الشفت</button><button class="btn btn-ghost btn-sm print-z-btn" data-id="${s.id}">👁️ عرض Z-Report</button></div>` : `<span style="font-size:11.5px;color:var(--ink-3);">للإدارة فقط</span>`}</td>
+        <td>${canSeeExpected ? `<div style="display:flex;gap:4px;flex-wrap:wrap;"><button class="btn btn-ghost btn-sm view-sh-orders-btn" data-id="${s.id}">📋 فواتير الشفت</button><button class="btn btn-ghost btn-sm print-z-btn" data-id="${s.id}">👁️ عرض Z-Report</button>${currentUser && currentUser.role === "owner" ? `<button class="btn btn-ghost btn-sm toggle-sh-type-btn" data-id="${s.id}" style="border:1px solid var(--border);">🔄 تبديل النوع</button>` : ""}</div>` : `<span style="font-size:11.5px;color:var(--ink-3);">للإدارة فقط</span>`}</td>
       </tr>
     `;
   }).join("");
@@ -3120,6 +3153,16 @@ function renderShifts() {
       if (sh) openShiftOrdersModal(sh);
     });
   });
+  hBody.querySelectorAll(".toggle-sh-type-btn").forEach(b => {
+    b.addEventListener("click", () => {
+      if (!currentUser || currentUser.role !== "owner") return toast("متاح لصاحب المكان فقط", "err");
+      const sh = state.shifts.find(x => x.id === Number(b.dataset.id));
+      if (!sh) return;
+      sh.type = sh.type === "صباحي" ? "مسائي" : "صباحي";
+      saveState(); renderTopbar(); renderShifts();
+      toast(`تم تحويل الشفت إلى ${fmtShiftOrd(sh.type)} ✅`, "ok");
+    });
+  });
 }
 
 document.getElementById("btnOpenShift").addEventListener("click", () => {
@@ -3129,14 +3172,15 @@ document.getElementById("btnOpenShift").addEventListener("click", () => {
     switchView("attend");
     return;
   }
+  const autoType = getNextAutoShiftType();
+  const autoDate = fmtReceiptDate(new Date().toISOString());
   openModal("فتح شفت جديد", `
     <div class="form-grid">
       <div class="field">
-        <label>نوع الشفت</label>
-        <select id="newShiftType">
-          <option value="صباحي">صباحي</option>
-          <option value="مسائي">مسائي</option>
-        </select>
+        <label>الشفت التلقائي</label>
+        <div style="padding:10px 12px;border-radius:10px;background:var(--surface-2);font-weight:800;font-size:14px;">
+          يوم ${esc(autoDate)} — ${esc(fmtShiftOrd(autoType))}
+        </div>
       </div>
       <div class="field">
         <label>عهدة بداية الدرج (ج.م)</label>
@@ -3145,12 +3189,12 @@ document.getElementById("btnOpenShift").addEventListener("click", () => {
     </div>
   `, `
     <button class="btn btn-ghost" onclick="closeModal()">إلغاء</button>
-    <button class="btn btn-green" id="confirmOpenShiftBtn">▶️ فتح الشفت</button>
+    <button class="btn btn-green" id="confirmOpenShiftBtn">▶️ فتح ${esc(fmtShiftOrd(autoType))}</button>
   `, "narrow");
   document.getElementById("confirmOpenShiftBtn").addEventListener("click", () => {
     state.shifts.push({
       id: state.nextShiftNo++,
-      type: document.getElementById("newShiftType").value,
+      type: autoType,
       openedBy: currentUser.name,
       openedAt: new Date().toISOString(),
       closedAt: null,
@@ -3159,10 +3203,19 @@ document.getElementById("btnOpenShift").addEventListener("click", () => {
       expenses: [],
       status: "open"
     });
-    saveState(); renderTopbar(); renderShifts(); closeModal(); toast("تم فتح الشفت بنجاح", "ok");
+    saveState(); renderTopbar(); renderShifts(); closeModal(); toast(`تم فتح ${fmtShiftOrd(autoType)} بنجاح ✅`, "ok");
   });
 });
 
+
+document.getElementById("btnToggleShiftType").addEventListener("click", () => {
+  if (!currentUser || currentUser.role !== "owner") return toast("متاح لصاحب المكان فقط", "err");
+  const shift = getCurrentShift();
+  if (!shift) return;
+  shift.type = shift.type === "صباحي" ? "مسائي" : "صباحي";
+  saveState(); renderTopbar(); renderShifts();
+  toast(`تم تغيير الشفت الحالي إلى ${fmtShiftOrd(shift.type)} ✅`, "ok");
+});
 document.getElementById("btnCloseShift").addEventListener("click", () => {
   if (!requirePerm("manage_shift")) return;
   const shift = getCurrentShift();
@@ -3190,7 +3243,7 @@ document.getElementById("btnCloseShift").addEventListener("click", () => {
   }
   const st = calcShiftStats(shift);
   const canSeeExpected = hasPerm("view_reports");
-  openModal(`تقفيل شفت #${shift.id} (${shift.type})`, `
+  openModal(`تقفيل ${fmtShiftLabel(shift)}`, `
     ${canSeeExpected ? `
     <div style="background:var(--surface-2);padding:12px;border-radius:10px;margin-bottom:12px;">
       <div class="sum-row"><span>مبيعات الكاش</span><strong>${money(st.cashSales)}</strong></div>
@@ -3413,7 +3466,7 @@ function openShiftOrdersModal(shift) {
     </tr>
   `).join("") : `<tr><td colspan="7" style="text-align:center;color:var(--ink-3);padding:16px;">لا توجد فواتير في هذا الشفت</td></tr>`;
 
-  openModal(`فواتير شفت #${shift.id} (${esc(shift.type)})`, `
+  openModal(`فواتير ${fmtShiftLabel(shift)}`, `
     <div style="font-size:12px;color:var(--ink-2);margin-bottom:8px;">المسؤول: <strong>${esc(shift.openedBy)}</strong> • ${fmtDateTime(shift.openedAt)}</div>
     <div class="table-wrap"><table class="data-table" style="min-width:0;">
       <thead><tr><th>#</th><th>الوقت</th><th>الترابيزة</th><th>الدفع</th><th>الإجمالي</th><th>الحالة</th><th>إجراءات</th></tr></thead>
@@ -4544,15 +4597,23 @@ function renderAttendPC() {
     pSel.innerHTML = (state.users || []).map(u => `<option value="${esc(u.name)}">${esc(u.name)} (${esc(ROLES[u.role]?.label || u.role)})</option>`).join("");
     if (prev && [...pSel.options].some(o => o.value === prev)) pSel.value = prev;
   }
+  const otSel = document.getElementById("posOtEmp");
+  if (otSel && isOwn) {
+    const prevOt = otSel.value;
+    otSel.innerHTML = (state.users || []).map(u => `<option value="${esc(u.name)}">${esc(u.name)} (${esc(ROLES[u.role]?.label || u.role)})</option>`).join("");
+    if (prevOt && [...otSel.options].some(o => o.value === prevOt)) otSel.value = prevOt;
+  }
   const body = document.getElementById("posAttLogBody");
   if (!todayLogs.length) {
     body.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--ink-3);padding:18px;">لا توجد حركات اليوم بعد</td></tr>`;
   } else {
     body.innerHTML = todayLogs.map(r => {
-      const srcTxt = r.source === "pc" ? "🖥️ كمبيوتر الكاشير" : (r.source === "manual" ? "📝 يدوي - المالك" : (r.demo ? "📱 موبايل (تجريبي)" : `📱 موبايل (${r.dist ?? "-"} م)`));
+      const srcTxt = r.source === "overtime" ? "⏱️ أوفر تايم - المالك" : (r.source === "pc" ? "🖥️ كمبيوتر الكاشير" : (r.source === "manual" ? "📝 يدوي - المالك" : (r.demo ? "📱 موبايل (تجريبي)" : `📱 موبايل (${r.dist ?? "-"} م)`)));
+      const pillCls = r.type==="in"?"pill-teal":(r.type==="ot"?"pill-gray":"pill-amber");
+      const pillLbl = r.type==="in"?"حضور":(r.type==="ot"?"أوفر تايم":"انصراف");
       return `<tr>
         <td><strong>${esc(r.name)}</strong></td>
-        <td><span class="pill ${r.type==="in"?"pill-teal":"pill-amber"}">${r.type==="in"?"حضور":"انصراف"}</span></td>
+        <td><span class="pill ${pillCls}">${pillLbl}</span></td>
         <td style="direction:ltr;">${fmtTime(r.ts)}</td>
         <td>${srcTxt}</td>
         <td>${r.durText ? esc(r.durText) : "—"}</td>
@@ -4641,6 +4702,30 @@ function recalcAttDurationsPC(empName) {
     }
   });
 }
+function fmtDeductHoursAr(deductMin) {
+  const hrs = Math.floor(deductMin / 60);
+  const half = (deductMin % 60) >= 30;
+  if (hrs === 0 && half) return "نص ساعة";
+  if (hrs === 0) return "";
+  if (hrs === 1) return half ? "ساعة ونص" : "ساعة";
+  if (hrs === 2) return half ? "ساعتين ونص" : "ساعتين";
+  const unit = (hrs >= 3 && hrs <= 10) ? "ساعات" : "ساعة";
+  return half ? `${hrs} ${unit} ونص` : `${hrs} ${unit}`;
+}
+function calcLateDeductionPC(empName, role, tsIso) {
+  const n = String(empName || "").trim().toLowerCase();
+  if (role === "owner" || n === "يوسف" || n === "جو" || n === "joo") return { lateMin: 0, roundedLateMin: 0, deductMin: 0, deductText: "" };
+  const d = new Date(tsIso);
+  const mins = d.getHours() * 60 + d.getMinutes();
+  // Morning shift starts at 8:00 AM; apply late check only for check-ins between 8:01 AM and 1:59 PM
+  if (mins <= 8 * 60 || mins >= 14 * 60) return { lateMin: 0, roundedLateMin: 0, deductMin: 0, deductText: "" };
+  const lateMin = mins - 8 * 60;
+  // Round down to nearest 15 minutes (e.g. 30-44 -> 30, 45-59 -> 45), then multiply by 2
+  const roundedLateMin = Math.floor(lateMin / 15) * 15;
+  const deductMin = roundedLateMin * 2;
+  const deductText = fmtDeductHoursAr(deductMin);
+  return { lateMin, roundedLateMin, deductMin, deductText };
+}
 function doPunchPC(type) {
   ensureAttState();
   const cfg = state.attendanceConfig;
@@ -4664,11 +4749,35 @@ function doPunchPC(type) {
       rec.durMs = Math.max(0, new Date(nowIso).getTime() - new Date(openRec.ts).getTime());
       rec.durText = fmtDurAtt(rec.durMs);
     }
+    let lateInfo = { lateMin: 0, roundedLateMin: 0, deductMin: 0, deductText: "" };
+    if (type === "in") {
+      lateInfo = calcLateDeductionPC(currentUser.name, currentUser.role, nowIso);
+      if (lateInfo.deductMin > 0) {
+        rec.lateMin = lateInfo.lateMin;
+        rec.deductHours = lateInfo.deductMin / 60;
+        rec.deductText = lateInfo.deductText;
+        rec.note = (rec.note ? rec.note + " | " : "") + `تأخير ${lateInfo.lateMin} د - خصم ${lateInfo.deductText}`;
+      }
+    }
     state.attendance.push(rec);
     saveState();
     pushAttendToSheetPC(rec, false);
     renderAttendPC();
-    toast(type === "in" ? "تم تسجيل حضورك من الكاشير ✅" : ("تم تسجيل انصرافك (" + (rec.durText || "") + ") 🏁"));
+    if (type === "in" && lateInfo.deductMin > 0) {
+      const msg = `تم تسجيل حضورك الساعة ${fmtTime(nowIso)} — متأخر ${fmtDurAtt(lateInfo.lateMin * 60000)}، مخصوم لك ${lateInfo.deductText}`;
+      toast(`⚠️ ${msg}`, "err");
+      if (typeof openModal === "function") {
+        openModal("⚠️ تنبيه تأخير وخصم", `<div style="padding:14px 6px;font-size:15px;line-height:1.7;text-align:center;">
+          <div style="font-size:36px;margin-bottom:8px;">⏰</div>
+          <div>تم تسجيل حضورك الساعة <strong style="direction:ltr;">${fmtTime(nowIso)}</strong></div>
+          <div style="margin-top:8px;">مدة التأخير: <strong>${fmtDurAtt(lateInfo.lateMin * 60000)}</strong></div>
+          <div style="margin-top:10px;padding:10px;border-radius:10px;background:#fef2f2;color:#b91c1c;font-weight:800;font-size:17px;">مخصوم لك ${lateInfo.deductText}</div>
+          <div style="margin-top:8px;font-size:12px;color:#64748b;">(التقريب لأقرب ربع ساعة للأقل × 2)</div>
+        </div>`, `<button class="btn btn-primary" onclick="closeModal()">فهمت</button>`, "narrow");
+      }
+    } else {
+      toast(type === "in" ? "تم تسجيل حضورك من الكاشير ✅" : ("تم تسجيل انصرافك (" + (rec.durText || "") + ") 🏁"));
+    }
   };
   if (cfg.demoMode) {
     commit(lastGpsPC, true);
@@ -4743,6 +4852,42 @@ function doManualPunchPC(type) {
 }
 document.getElementById("posManualInBtn").addEventListener("click", () => doManualPunchPC("in"));
 document.getElementById("posManualOutBtn").addEventListener("click", () => doManualPunchPC("out"));
+
+function doAddOvertimePC() {
+  if (!currentUser || currentUser.role !== "owner") return toast("إضافة الأوفر تايم متاحة لصاحب المكان فقط", "err");
+  ensureAttState();
+  const sel = document.getElementById("posOtEmp");
+  const empName = sel ? sel.value : "";
+  if (!empName) return toast("اختار الموظف الأول", "err");
+  const hrs = parseFloat(document.getElementById("posOtHours").value);
+  if (!hrs || hrs <= 0 || hrs > 24) return toast("اكتب عدد ساعات أوفر تايم صحيح", "err");
+  const noteRaw = (document.getElementById("posOtNote").value || "").trim();
+  const emp = (state.users || []).find(u => u.name === empName) || { name: empName, role: "captain" };
+  const nowIso = new Date().toISOString();
+  const durMs = Math.round(hrs * 3600000);
+  const rec = {
+    id: Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+    name: emp.name,
+    role: emp.role,
+    type: "ot",
+    ts: nowIso,
+    source: "overtime",
+    dist: 0,
+    acc: 0,
+    demo: false,
+    durMs,
+    durText: fmtDurAtt(durMs),
+    note: noteRaw ? ("أوفر تايم - " + noteRaw + " (" + currentUser.name + ")") : ("أوفر تايم - " + currentUser.name)
+  };
+  state.attendance.push(rec);
+  saveState();
+  pushAttendToSheetPC({ ...rec, type: "أوفر تايم", source: "أوفر تايم - " + currentUser.name });
+  const noteEl = document.getElementById("posOtNote");
+  if (noteEl) noteEl.value = "";
+  renderAttendPC();
+  toast(`تم إضافة أوفر تايم لـ ${emp.name} (${rec.durText}) ✅`, "ok");
+}
+document.getElementById("posAddOtBtn").addEventListener("click", doAddOvertimePC);
 
 document.getElementById("posAttInBtn").addEventListener("click", () => doPunchPC("in"));
 document.getElementById("posAttOutBtn").addEventListener("click", () => doPunchPC("out"));
