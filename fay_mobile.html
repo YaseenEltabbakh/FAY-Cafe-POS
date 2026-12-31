@@ -38,7 +38,7 @@
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-html, body { height: 100%; background: #e6efef; }
+html, body { min-height: 100%; background: #e6efef; }
 body {
   font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", Arial, sans-serif;
   color: var(--ink);
@@ -107,7 +107,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 /* Main Content */
 .m-main {
   flex: 1;
-  padding: 12px 12px calc(var(--nav-h) + 22px);
+  padding: 12px 12px calc(var(--nav-h) + 28px + env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
 }
 .view { display: none; }
@@ -117,16 +117,18 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 .b-nav {
   position: fixed;
   bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 0;
+  right: 0;
+  margin: 0 auto;
   width: 100%;
   max-width: 480px;
-  height: var(--nav-h);
+  height: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   background: var(--surface);
   border-top: 1px solid var(--border);
   display: flex;
   align-items: stretch;
-  z-index: 40;
+  z-index: 90;
   box-shadow: 0 -4px 18px rgba(0,40,39,0.08);
 }
 .b-btn {
@@ -502,13 +504,25 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
         </div>
       </div>
 
-      <div id="mCartList"></div>
+      <div id="mCartList" style="margin-bottom:8px;"></div>
 
-      <div class="card" id="mCartSummary">
+      <div class="card" id="mCartSummary" style="padding:10px 12px;margin-bottom:12px;">
         <div class="sum-row"><span>المجموع الفرعي</span><strong id="mSub">0 ج</strong></div>
         <div class="sum-row total"><span>الإجمالي</span><span id="mTot">0 ج</span></div>
-        <button class="btn btn-red btn-block" style="margin-top:10px;" id="mBtnCheck">🖨️ طباعة شيك عند الكاشير</button>
-        <button class="btn btn-green btn-block" style="margin-top:8px;padding:13px;font-size:15px;" id="mBtnPay">💰 دفع وتقفيل</button>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
+          <button class="btn btn-red" style="padding:11px 10px;font-size:13px;" id="mBtnCheck">🖨️ طباعة شيك</button>
+          <button class="btn btn-green" style="padding:11px 10px;font-size:14px;" id="mBtnPay">💰 دفع وتقفيل</button>
+        </div>
+      </div>
+
+      <div style="border-top:2px solid var(--border);padding-top:10px;">
+        <div style="font-weight:900;font-size:14px;color:var(--dark);margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
+          <span>☕ المنيو (الأقسام)</span>
+          <span style="font-size:11px;font-weight:700;color:var(--ink-3);">اضغط لإضافة للطلب</span>
+        </div>
+        <input type="text" id="mcSearch" placeholder="ابحث باسم المشروب أو الإضافة..." style="margin-bottom:8px;">
+        <div class="crumbs" id="mcCrumbs"></div>
+        <div id="mcMenuStage"></div>
       </div>
     </section>
 
@@ -738,7 +752,7 @@ window.addEventListener("popstate", () => {
       return;
     }
     // 2. If inside a menu category -> go back to categories grid
-    if (currentView === "menu" && typeof activeCat !== "undefined" && activeCat !== null) {
+    if ((currentView === "menu" || currentView === "cart") && typeof activeCat !== "undefined" && activeCat !== null) {
       activeCat = null;
       renderAll();
       pushGuard();
@@ -841,7 +855,7 @@ function renderAll() {
 
   const navAcc = document.getElementById("navAccountBtn");
   if (navAcc) navAcc.style.display = (currentUser.role === "owner") ? "flex" : "none";
-  renderTables(); renderMenu(); renderCart(); renderLive(); renderAccount();
+  renderTables(); renderMenu(); renderCart(); renderCartMenu(); renderLive(); renderAccount();
 }
 
 function renderTables() {
@@ -862,7 +876,7 @@ function renderTables() {
       <div class="t-total">${busy ? money(tot.total) : "—"}</div>`;
     card.addEventListener("click", () => {
       if (busy) peekTable(t, ord, tot, chk);
-      else { activeTableId = t.id; goView("menu"); }
+      else { activeTableId = t.id; activeCat = null; goView("cart"); }
     });
     document.getElementById(zones[t.zone]).appendChild(card);
   });
@@ -887,11 +901,44 @@ function peekTable(t, ord, tot, chk) {
     ord.checkPrinted = true; saveState(); closeSheet(); renderAll();
     sendPrintToCashier(jobOrder);
   });
-  document.getElementById("pkOpen").addEventListener("click", ()=>{ closeSheet(); activeTableId=t.id; goView("cart"); });
+  document.getElementById("pkOpen").addEventListener("click", ()=>{ closeSheet(); activeTableId=t.id; activeCat=null; goView("cart"); });
 }
 
 document.getElementById("btnChangeTblFromMenu").addEventListener("click", ()=>goView("tables"));
 document.getElementById("mSearch").addEventListener("input", e=>{ searchQ=e.target.value; renderMenu(); });
+
+function renderCartMenu() {
+  const stage = document.getElementById("mcMenuStage");
+  const crumbs = document.getElementById("mcCrumbs");
+  if (!stage || !crumbs) return;
+  const searchEl = document.getElementById("mcSearch");
+  const q = (searchEl ? searchEl.value : "").trim().toLowerCase();
+  const cats = [...new Set([...state.menu.map(m=>m.category), ...(state.customCategories||[])].filter(Boolean))];
+  if (q) {
+    const hits = state.menu.filter(m => m.name.toLowerCase().includes(q) || m.category.toLowerCase().includes(q));
+    crumbs.innerHTML = `<button class="crumb" id="mcClearQ">‹ رجوع</button><span style="font-size:12px;">نتائج البحث (${hits.length})</span>`;
+    const clr = document.getElementById("mcClearQ");
+    if (clr) clr.addEventListener("click", () => { if (searchEl) searchEl.value=""; renderCartMenu(); });
+    if (hits.length) drawItems(stage, hits);
+    else stage.innerHTML = `<div style="text-align:center;color:var(--ink-3);padding:16px;">لا توجد نتائج</div>`;
+  } else if (!activeCat) {
+    crumbs.innerHTML = `<span style="font-size:12px;font-weight:800;color:var(--accent);">الأقسام (${cats.length})</span>`;
+    stage.innerHTML = `<div class="cat-grid">` + cats.map(c => {
+      const cnt = state.menu.filter(m=>m.category===c).length;
+      return `<button class="cat-card" data-mccat="${esc(c)}"><strong style="font-size:13.5px;">${esc(shortCat(c))}</strong><span style="font-size:11px;color:var(--ink-3);">${cnt} صنف</span></button>`;
+    }).join("") + `</div>`;
+    stage.querySelectorAll("[data-mccat]").forEach(b => b.addEventListener("click", () => { activeCat = b.dataset.mccat; renderCartMenu(); }));
+  } else {
+    crumbs.innerHTML = `<button class="crumb" id="mcBackCats">‹ الأقسام</button><span style="font-weight:800;color:var(--accent);">${esc(shortCat(activeCat))}</span>`;
+    const bk = document.getElementById("mcBackCats");
+    if (bk) bk.addEventListener("click", () => { activeCat = null; renderCartMenu(); });
+    const list = state.menu.filter(m => m.category === activeCat);
+    if (list.length) drawItems(stage, list);
+    else stage.innerHTML = `<div style="text-align:center;color:var(--ink-3);padding:16px;">لا توجد أصناف في هذا القسم</div>`;
+  }
+}
+const mcSearchEl = document.getElementById("mcSearch");
+if (mcSearchEl) mcSearchEl.addEventListener("input", renderCartMenu);
 
 function renderMenu() {
   const mtEl = document.getElementById("menuTblName"); mtEl.textContent = tblName(activeTableId); mtEl.style.color = activeTableId ? "" : "#c0392b";
