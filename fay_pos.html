@@ -1449,14 +1449,17 @@ const PERM_DEFS = [
   { key: "view_reports",    label: "عرض التقارير والإجماليات" },
   { key: "edit_menu",       label: "تعديل المنيو والأسعار" },
   { key: "manage_inventory",label: "إدارة المخزن وتسجيل الوارد" },
-  { key: "manage_users",    label: "إدارة الموظفين والصلاحيات" }
+  { key: "manage_users",      label: "إدارة الموظفين والصلاحيات" },
+  { key: "view_live",         label: "عرض خانة مباشر وسجل الشفتات (الموبايل)" },
+  { key: "view_attendance",   label: "عرض خانة الحضور" },
+  { key: "manage_attendance", label: "رؤية وإدارة سجل حضور الموظفين" }
 ];
 
 const DEFAULT_PERMS = {
   owner:   Object.fromEntries(PERM_DEFS.map(p => [p.key, true])),
-  manager: { take_order:true, transfer_table:true, split_check:true, print_check:true, reprint_check:true, checkout:true, apply_discount:true, void_order:true, manage_shift:true, record_expense:true, view_reports:true, edit_menu:true, manage_inventory:true, manage_users:false },
-  cashier: { take_order:true, transfer_table:true, split_check:true, print_check:true, reprint_check:false, checkout:true, apply_discount:false, void_order:false, manage_shift:true, record_expense:true, view_reports:false, edit_menu:false, manage_inventory:false, manage_users:false },
-  captain: { take_order:true, transfer_table:true, split_check:true, print_check:true, reprint_check:false, checkout:true, apply_discount:false, void_order:false, manage_shift:false, record_expense:false, view_reports:false, edit_menu:false, manage_inventory:false, manage_users:false }
+  manager: { take_order:true, transfer_table:true, split_check:true, print_check:true, reprint_check:true, checkout:true, apply_discount:true, void_order:true, manage_shift:true, record_expense:true, view_reports:true, edit_menu:true, manage_inventory:true, manage_users:false, view_live:true, view_attendance:true, manage_attendance:true },
+  cashier: { take_order:true, transfer_table:true, split_check:true, print_check:true, reprint_check:false, checkout:true, apply_discount:false, void_order:false, manage_shift:true, record_expense:true, view_reports:false, edit_menu:false, manage_inventory:false, manage_users:false, view_live:false, view_attendance:true, manage_attendance:false },
+  captain: { take_order:true, transfer_table:true, split_check:true, print_check:true, reprint_check:false, checkout:true, apply_discount:false, void_order:false, manage_shift:false, record_expense:false, view_reports:false, edit_menu:false, manage_inventory:false, manage_users:false, view_live:false, view_attendance:true, manage_attendance:false }
 };
 
 const DEFAULT_USERS = [
@@ -1613,7 +1616,9 @@ function saveState() {
 }
 
 function hasPerm(key) {
-  return Boolean(state.perms[currentUser.role] && state.perms[currentUser.role][key]);
+  const rp = state.perms && state.perms[currentUser.role];
+  if (rp && rp[key] !== undefined) return Boolean(rp[key]);
+  return Boolean(DEFAULT_PERMS[currentUser.role] && DEFAULT_PERMS[currentUser.role][key]);
 }
 
 function requirePerm(key, msg) {
@@ -1783,6 +1788,7 @@ function renderTopbar() {
   document.querySelectorAll(".nav-btn").forEach(btn => {
     const v = btn.dataset.view;
     if (v === "reports") btn.style.display = hasPerm("view_reports") ? "" : "none";
+    if (v === "attend") btn.style.display = hasPerm("view_attendance") ? "" : "none";
     if (v === "menu") btn.style.display = hasPerm("edit_menu") ? "" : "none";
     if (v === "inventory") btn.style.display = hasPerm("manage_inventory") ? "" : "none";
     if (v === "settings") btn.style.display = hasPerm("manage_users") ? "" : "none";
@@ -4005,7 +4011,7 @@ function renderSettings() {
       ${roleKeys.map(rk => `
         <td style="text-align:center;">
           <input type="checkbox" class="perm-check" data-role="${rk}" data-perm="${p.key}"
-            ${state.perms[rk][p.key] ? "checked" : ""}
+            ${((state.perms[rk] && state.perms[rk][p.key] !== undefined) ? state.perms[rk][p.key] : (DEFAULT_PERMS[rk] && DEFAULT_PERMS[rk][p.key])) ? "checked" : ""}
             ${rk === "owner" && p.key === "manage_users" ? "disabled" : ""}>
         </td>
       `).join("")}

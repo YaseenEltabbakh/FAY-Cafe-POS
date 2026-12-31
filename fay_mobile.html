@@ -739,12 +739,12 @@ const ROLES = {
   cashier: { label: "الكاشير" },
   captain: { label: "الكابتن" }
 };
-const PERM_DEFS = ["take_order","transfer_table","split_check","print_check","reprint_check","checkout","apply_discount","void_order","manage_shift","record_expense","view_reports","edit_menu","manage_inventory","manage_users"];
+const PERM_DEFS = ["take_order","transfer_table","split_check","print_check","reprint_check","checkout","apply_discount","void_order","manage_shift","record_expense","view_reports","edit_menu","manage_inventory","manage_users","view_live","view_attendance","manage_attendance"];
 const DEFAULT_PERMS = {
   owner:   Object.fromEntries(PERM_DEFS.map(k => [k, true])),
-  manager: { take_order:true, transfer_table:true, split_check:true, print_check:true, reprint_check:true, checkout:true, apply_discount:true, void_order:true, manage_shift:true, record_expense:true, view_reports:true, edit_menu:true, manage_inventory:true, manage_users:false },
-  cashier: { take_order:true, transfer_table:true, split_check:true, print_check:true, reprint_check:false, checkout:true, apply_discount:false, void_order:false, manage_shift:true, record_expense:true, view_reports:false, edit_menu:false, manage_inventory:false, manage_users:false },
-  captain: { take_order:true, transfer_table:true, split_check:true, print_check:true, reprint_check:false, checkout:true, apply_discount:false, void_order:false, manage_shift:false, record_expense:false, view_reports:false, edit_menu:false, manage_inventory:false, manage_users:false }
+  manager: { take_order:true, transfer_table:true, split_check:true, print_check:true, reprint_check:true, checkout:true, apply_discount:true, void_order:true, manage_shift:true, record_expense:true, view_reports:true, edit_menu:true, manage_inventory:true, manage_users:false, view_live:true, view_attendance:true, manage_attendance:true },
+  cashier: { take_order:true, transfer_table:true, split_check:true, print_check:true, reprint_check:false, checkout:true, apply_discount:false, void_order:false, manage_shift:true, record_expense:true, view_reports:false, edit_menu:false, manage_inventory:false, manage_users:false, view_live:false, view_attendance:true, manage_attendance:false },
+  captain: { take_order:true, transfer_table:true, split_check:true, print_check:true, reprint_check:false, checkout:true, apply_discount:false, void_order:false, manage_shift:false, record_expense:false, view_reports:false, edit_menu:false, manage_inventory:false, manage_users:false, view_live:false, view_attendance:true, manage_attendance:false }
 };
 const DEFAULT_USERS = [
   { id:"u1", name:"ياسين", role:"owner",   username:"yassin",  password:"1234" },
@@ -811,7 +811,11 @@ function saveState() {
   }
 }
 
-function hasPerm(k) { return Boolean(state.perms[currentUser.role] && state.perms[currentUser.role][k]); }
+function hasPerm(k) {
+  const rp = state.perms && state.perms[currentUser.role];
+  if (rp && rp[k] !== undefined) return Boolean(rp[k]);
+  return Boolean(DEFAULT_PERMS[currentUser.role] && DEFAULT_PERMS[currentUser.role][k]);
+}
 function money(n) { return (Number(n)||0).toFixed(2).replace(/\.00$/,"") + " ج"; }
 function esc(s) { return String(s??"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function fmtTime(iso) { return iso ? new Date(iso).toLocaleTimeString("en-US", { hour:"2-digit", minute:"2-digit" }) : "-"; }
@@ -965,7 +969,9 @@ document.querySelectorAll(".b-btn").forEach(b=>b.addEventListener("click", ()=>g
 
 function renderAll() {
   document.getElementById("mUserBtn").textContent = currentUser.name + " 🔒";
-  document.getElementById("navLiveBtn").style.display = "flex";
+  document.getElementById("navLiveBtn").style.display = hasPerm("view_live") ? "flex" : "none";
+  const navAttEl = document.getElementById("navAttendBtn");
+  if (navAttEl) navAttEl.style.display = hasPerm("view_attendance") ? "flex" : "none";
   const ord = activeTableId ? state.activeOrders[activeTableId] : null;
   const tot = calcOrd(ord);
   const badge = document.getElementById("navCartBadge");
@@ -1435,7 +1441,7 @@ function renderLive() {
       <div class="kpi-v" style="color:var(--accent);">${money(collected + onFloor)}</div>
     </div>
   ` : `<div class="kpi" style="grid-column:1/-1;"><div class="kpi-l">وضع الشفت</div><div class="kpi-v" style="font-size:16px;">جرد أعمى للدرج</div></div>`;
-  const isOwnerLive = Boolean(currentUser && currentUser.role === "owner");
+  const isOwnerLive = Boolean(currentUser && (currentUser.role === "owner" || hasPerm("view_live")));
   document.getElementById("mShiftBox").innerHTML = sh
     ? `<div style="font-weight:800;color:var(--ink);margin-bottom:4px;">${esc(fmtShiftLabel(sh))}</div>
        <div style="font-size:12px;">بداية ${fmtTime(sh.openedAt)} • فتحه: <strong>${esc(sh.openedBy || "-")}</strong></div>` +
