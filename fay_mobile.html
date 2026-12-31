@@ -743,8 +743,8 @@ const PERM_DEFS = ["take_order","transfer_table","split_check","print_check","re
 const DEFAULT_PERMS = {
   owner:   Object.fromEntries(PERM_DEFS.map(k => [k, true])),
   manager: { take_order:true, transfer_table:true, split_check:true, print_check:true, reprint_check:true, checkout:true, apply_discount:true, void_order:true, manage_shift:true, record_expense:true, view_reports:true, edit_menu:true, manage_inventory:true, manage_users:false, view_live:true, view_attendance:true, manage_attendance:true },
-  cashier: { take_order:true, transfer_table:true, split_check:true, print_check:true, reprint_check:false, checkout:true, apply_discount:false, void_order:false, manage_shift:true, record_expense:true, view_reports:false, edit_menu:false, manage_inventory:false, manage_users:false, view_live:false, view_attendance:true, manage_attendance:false },
-  captain: { take_order:true, transfer_table:true, split_check:true, print_check:true, reprint_check:false, checkout:true, apply_discount:false, void_order:false, manage_shift:false, record_expense:false, view_reports:false, edit_menu:false, manage_inventory:false, manage_users:false, view_live:false, view_attendance:true, manage_attendance:false }
+  cashier: { take_order:true, transfer_table:true, split_check:true, print_check:true, reprint_check:false, checkout:true, apply_discount:false, void_order:false, manage_shift:true, record_expense:true, view_reports:false, edit_menu:false, manage_inventory:false, manage_users:false, view_live:true, view_attendance:true, manage_attendance:false },
+  captain: { take_order:true, transfer_table:true, split_check:true, print_check:true, reprint_check:false, checkout:true, apply_discount:false, void_order:false, manage_shift:false, record_expense:true, view_reports:false, edit_menu:false, manage_inventory:false, manage_users:false, view_live:true, view_attendance:true, manage_attendance:false }
 };
 const DEFAULT_USERS = [
   { id:"u1", name:"ياسين", role:"owner",   username:"yassin",  password:"1234" },
@@ -969,6 +969,7 @@ document.querySelectorAll(".b-btn").forEach(b=>b.addEventListener("click", ()=>g
 
 function renderAll() {
   document.getElementById("mUserBtn").textContent = currentUser.name + " 🔒";
+  ensureCapLiveV1();
   document.getElementById("navLiveBtn").style.display = hasPerm("view_live") ? "flex" : "none";
   const navAttEl = document.getElementById("navAttendBtn");
   if (navAttEl) navAttEl.style.display = hasPerm("view_attendance") ? "flex" : "none";
@@ -1097,7 +1098,18 @@ function addMobItem(item, finalName) {
   saveState(); renderAll(); toast("أضيف: " + finalName);
 }
 
+function ensureHerbsVariantsMob() {
+  if (!state || !Array.isArray(state.menu)) return;
+  state.menu.forEach(m => {
+    if (!m) return;
+    const nm = String(m.name || "").trim();
+    if ((nm === "اعشاب" || nm === "أعشاب" || nm.includes("اعشاب") || nm.includes("أعشاب")) && (!Array.isArray(m.variants) || !m.variants.length)) {
+      m.variants = ["ينسون", "نعناع", "كركديه", "جنزبيل", "قرفة"];
+    }
+  });
+}
 function drawItems(stage, items) {
+  ensureHerbsVariantsMob();
   stage.innerHTML = `<div class="items-grid">` + items.map(it=>`<button class="item-card" data-id="${it.id}">
     <div class="item-name">${esc(it.name)}${((it.variants && it.variants.length) || it.name === "اعشاب" || it.name === "أعشاب") ? ` <span style="font-size:9.5px;background:var(--accent-soft);color:var(--accent);padding:1px 6px;border-radius:99px;font-weight:700;">اختر النوع</span>` : ""}</div>
     <div style="display:flex;justify-content:space-between;align-items:center;"><span class="item-price">${money(itemPrice(it))}</span><span style="color:var(--ink-3);font-size:18px;">+</span></div>
@@ -1106,9 +1118,7 @@ function drawItems(stage, items) {
     if (!activeTableId) { promptPickTable("menu"); return; }
     const item = state.menu.find(m=>m.id===Number(c.dataset.id));
     if (!item) return;
-    if ((item.name === "اعشاب" || item.name === "أعشاب") && (!item.variants || !item.variants.length)) {
-      item.variants = ["ينسون", "نعناع", "كركديه", "جنزبيل", "قرفة"];
-    }
+    ensureHerbsVariantsMob();
     if (item.variants && item.variants.length) {
       openSheet("اختر نوع " + item.name, `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:6px 0;">
@@ -1424,7 +1434,20 @@ function printReceipt(html) {
   });
 }
 
+
+function ensureCapLiveV1() {
+  if (!state || state._capLiveV1 || !state.perms) return;
+  if (state.perms.captain) {
+    state.perms.captain.view_live = true;
+    state.perms.captain.record_expense = true;
+  }
+  if (state.perms.cashier) {
+    state.perms.cashier.view_live = true;
+  }
+  state._capLiveV1 = true;
+}
 function renderLive() {
+  ensureCapLiveV1();
   const sh = getShift();
   const sOrd = sh ? state.orders.filter(o=>o.shiftId===sh.id && o.status==="paid") : [];
   const cash = sOrd.reduce((s,o)=>s+(o.cashAmt||0), 0);
@@ -1433,7 +1456,7 @@ function renderLive() {
   const openCnt = openKeys.length;
   const onFloor = openKeys.reduce((s,k)=>s+calcOrd(state.activeOrders[k]).total, 0);
   const collected = cash + visa;
-  const canRep = hasPerm("view_reports");
+  const canRep = hasPerm("view_reports") || hasPerm("view_live");
   document.getElementById("mLiveKpis").innerHTML = canRep ? `
     <div class="kpi"><div class="kpi-l">المحصل (مدفوع)</div><div class="kpi-v" style="color:var(--green);">${money(collected)}</div></div>
     <div class="kpi"><div class="kpi-l">على الترابيزات (متحاسبش)</div><div class="kpi-v" style="color:#d99a1e;">${money(onFloor)}</div></div>
@@ -1444,7 +1467,7 @@ function renderLive() {
       <div class="kpi-v" style="color:var(--accent);">${money(collected + onFloor)}</div>
     </div>
   ` : `<div class="kpi" style="grid-column:1/-1;"><div class="kpi-l">وضع الشفت</div><div class="kpi-v" style="font-size:16px;">جرد أعمى للدرج</div></div>`;
-  const isOwnerLive = Boolean(currentUser && (currentUser.role === "owner" || hasPerm("view_live")));
+  const isOwnerLive = Boolean(currentUser && (currentUser.role === "owner" || currentUser.role === "manager"));
   document.getElementById("mShiftBox").innerHTML = sh
     ? `<div style="font-weight:800;color:var(--ink);margin-bottom:4px;">${esc(fmtShiftLabel(sh))}</div>
        <div style="font-size:12px;">بداية ${fmtTime(sh.openedAt)} • فتحه: <strong>${esc(sh.openedBy || "-")}</strong></div>` +
@@ -1452,7 +1475,7 @@ function renderLive() {
     : "لا يوجد شفت مفتوح";
   const mTogCur = document.getElementById("mToggleCurShiftBtn");
   if (mTogCur) mTogCur.addEventListener("click", () => {
-    if (!currentUser || currentUser.role !== "owner" || !sh) return;
+    if (!currentUser || (currentUser.role !== "owner" && currentUser.role !== "manager") || !sh) return;
     sh.type = sh.type === "صباحي" ? "مسائي" : "صباحي";
     saveState(); renderLive();
     toast(`تم تغيير الشفت إلى ${fmtShiftOrd(sh.type)} ✅`);
@@ -1556,7 +1579,7 @@ function renderLive() {
         }));
       }));
       histList.querySelectorAll(".m-toggle-sh-btn").forEach(b => b.addEventListener("click", () => {
-        if (!currentUser || currentUser.role !== "owner") return;
+        if (!currentUser || (currentUser.role !== "owner" && currentUser.role !== "manager")) return;
         const target = (state.shifts || []).find(x => x.id === Number(b.dataset.shId));
         if (!target) return;
         target.type = target.type === "صباحي" ? "مسائي" : "صباحي";

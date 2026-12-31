@@ -1450,7 +1450,7 @@ const PERM_DEFS = [
   { key: "edit_menu",       label: "تعديل المنيو والأسعار" },
   { key: "manage_inventory",label: "إدارة المخزن وتسجيل الوارد" },
   { key: "manage_users",      label: "إدارة الموظفين والصلاحيات" },
-  { key: "view_live",         label: "عرض خانة مباشر وسجل الشفتات (الموبايل)" },
+  { key: "view_live",         label: "عرض خانة مباشر (الموبايل: الفلوس والمصروفات وآخر الفواتير)" },
   { key: "view_attendance",   label: "عرض خانة الحضور" },
   { key: "manage_attendance", label: "رؤية وإدارة سجل حضور الموظفين" }
 ];
@@ -1458,8 +1458,8 @@ const PERM_DEFS = [
 const DEFAULT_PERMS = {
   owner:   Object.fromEntries(PERM_DEFS.map(p => [p.key, true])),
   manager: { take_order:true, transfer_table:true, split_check:true, print_check:true, reprint_check:true, checkout:true, apply_discount:true, void_order:true, manage_shift:true, record_expense:true, view_reports:true, edit_menu:true, manage_inventory:true, manage_users:false, view_live:true, view_attendance:true, manage_attendance:true },
-  cashier: { take_order:true, transfer_table:true, split_check:true, print_check:true, reprint_check:false, checkout:true, apply_discount:false, void_order:false, manage_shift:true, record_expense:true, view_reports:false, edit_menu:false, manage_inventory:false, manage_users:false, view_live:false, view_attendance:true, manage_attendance:false },
-  captain: { take_order:true, transfer_table:true, split_check:true, print_check:true, reprint_check:false, checkout:true, apply_discount:false, void_order:false, manage_shift:false, record_expense:false, view_reports:false, edit_menu:false, manage_inventory:false, manage_users:false, view_live:false, view_attendance:true, manage_attendance:false }
+  cashier: { take_order:true, transfer_table:true, split_check:true, print_check:true, reprint_check:false, checkout:true, apply_discount:false, void_order:false, manage_shift:true, record_expense:true, view_reports:false, edit_menu:false, manage_inventory:false, manage_users:false, view_live:true, view_attendance:true, manage_attendance:false },
+  captain: { take_order:true, transfer_table:true, split_check:true, print_check:true, reprint_check:false, checkout:true, apply_discount:false, void_order:false, manage_shift:false, record_expense:true, view_reports:false, edit_menu:false, manage_inventory:false, manage_users:false, view_live:true, view_attendance:true, manage_attendance:false }
 };
 
 const DEFAULT_USERS = [
@@ -1781,6 +1781,18 @@ function fmtShiftLabel(shift) {
   if (target && (!Array.isArray(target.variants) || !target.variants.length)) {
     target.variants = ["ينسون", "نعناع", "كركديه", "جنزبيل", "قرفة"];
   }
+})();
+
+(function ensureCapLiveV1PC() {
+  if (!state || state._capLiveV1 || !state.perms) return;
+  if (state.perms.captain) {
+    state.perms.captain.view_live = true;
+    state.perms.captain.record_expense = true;
+  }
+  if (state.perms.cashier) {
+    state.perms.cashier.view_live = true;
+  }
+  state._capLiveV1 = true;
 })();
 function renderTopbar() {
   document.getElementById("currentUserName").textContent = currentUser.name;
@@ -3630,7 +3642,7 @@ function renderMenuManager() {
   document.getElementById("mgrMenuBody").innerHTML = list.map(m => `
     <tr>
       <td>${esc(shortCatLabel(m.category))}</td>
-      <td style="font-weight:700;">${esc(m.name)}</td>
+      <td style="font-weight:700;">${esc(m.name)}${(Array.isArray(m.variants) && m.variants.length) ? ` <span class="pill pill-teal" style="font-size:10px;padding:1px 6px;">${m.variants.length} نوع</span>` : ""}</td>
       <td style="font-weight:800;color:var(--accent);">${money(m.price)}</td>
       <td style="font-weight:700;color:var(--blue);">${m.takeawayPrice > 0 ? money(m.takeawayPrice) : '<span style="color:var(--ink-3);font-weight:400;">زي الصالة</span>'}</td>
       <td style="font-size:11.5px;color:${m.note && m.note.includes('انتبه')?'var(--amber)':'var(--ink-3)'}">${esc(m.note || "-")}</td>
@@ -3713,6 +3725,10 @@ function openMenuItemModal(item) {
         <input type="number" id="miTakePrice" min="0" step="0.5" value="${item && item.takeawayPrice ? item.takeawayPrice : 0}">
       </div>
       <div class="field" style="grid-column:1/-1;">
+        <label>خيارات / نكهات داخلية (اختياري — زي الكانز والأعشاب، افصل بفاصلة)</label>
+        <input type="text" id="miVariants" placeholder="مثال: ينسون، نعناع، كركديه، جنزبيل، قرفة" value="${esc(item && Array.isArray(item.variants) ? item.variants.join("، ") : "")}">
+      </div>
+      <div class="field" style="grid-column:1/-1;">
         <label>ملاحظة (اختياري)</label>
         <input type="text" id="miNote" value="${esc(item ? (item.note || "") : "")}">
       </div>
@@ -3727,13 +3743,18 @@ function openMenuItemModal(item) {
     const price = Number(document.getElementById("miPrice").value) || 0;
     const takePrice = Number(document.getElementById("miTakePrice").value) || 0;
     const note = document.getElementById("miNote").value.trim();
+    const varsRaw = (document.getElementById("miVariants").value || "").trim();
+    const variants = varsRaw ? varsRaw.split(/[,،\n]+/).map(s => s.trim()).filter(Boolean) : [];
     if (!name) return toast("أدخل اسم الصنف", "err");
     if (item) {
       item.name = name; item.category = cat; item.price = price; item.takeawayPrice = takePrice > 0 ? takePrice : null; item.note = note;
-      toast("تم تحديث الصنف", "ok");
+      if (variants.length) item.variants = variants; else delete item.variants;
+      toast("تم تحديث الصنف والخيارات ✓", "ok");
     } else {
-      state.menu.push({ id: state.nextMenuId++, category: cat, name, oldPrice: price, price, takeawayPrice: takePrice > 0 ? takePrice : null, note });
-      toast("تم إضافة الصنف للمنيو", "ok");
+      const newObj = { id: state.nextMenuId++, category: cat, name, oldPrice: price, price, takeawayPrice: takePrice > 0 ? takePrice : null, note };
+      if (variants.length) newObj.variants = variants;
+      state.menu.push(newObj);
+      toast("تم إضافة الصنف للمنيو ✓", "ok");
     }
     saveState(); renderMenuManager(); closeModal();
   });
