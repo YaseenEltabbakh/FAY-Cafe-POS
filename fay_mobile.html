@@ -990,8 +990,9 @@ function renderTables() {
       (chk?`<span class="pill pill-amber">شيك مطبوع</span>`:(busy?`<span class="pill pill-teal">مفتوحة</span>`:(t.zone==="takeaway"?`<span class="pill pill-blue">سريع</span>`:`<span class="pill pill-gray">متاحة</span>`)));
     const card = document.createElement("button");
     card.className = "t-card " + cls;
+    const itemsLbl = tot.count === 1 ? "صنف واحد" : (tot.count === 2 ? "صنفين" : `${tot.count} أصناف`);
     card.innerHTML = `<div class="t-top"><span class="t-name">${esc(t.name)}</span>${pill}</div>
-      <div class="t-meta">${busy ? `${tot.count} صنف • ${fmtTime(ord.openedAt)}<br>👤 ${esc(ord.openedBy || "-")}` : "لا يوجد طلب"}</div>
+      <div class="t-meta">${busy ? `<div style="font-weight:700;">${itemsLbl}</div><div style="margin-top:2px;">ميعاد الفتح: <span dir="ltr" style="display:inline-block;">${fmtTime(ord.openedAt)}</span></div><div style="font-weight:700;margin-top:2px;">👤 ${esc(ord.openedBy || "-")}</div>` : "لا يوجد طلب"}</div>
       <div class="t-total">${busy ? money(tot.total) : "—"}</div>`;
     card.addEventListener("click", () => {
       if (busy) peekTable(t, ord, tot, chk);
