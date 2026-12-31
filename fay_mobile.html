@@ -622,6 +622,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
           <button class="btn btn-dark btn-sm" id="attSaveRadiusBtn">حفظ</button>
         </div>
         <button class="btn btn-primary btn-block btn-sm" id="attSetHereBtn">📌 اعتماد موقعي الحالي كموقع الكافيه</button>
+        <button class="btn btn-ghost btn-block btn-sm" id="mobTestSheetBtn" style="margin-top:6px;border:1px solid var(--border);">🧪 اختبار إرسال سطر للشيت</button>
         <div id="attOwnerCoords" style="font-size:11px;color:var(--ink-3);margin-top:6px;direction:ltr;text-align:center;"></div>
 
         <div style="border-top:1px solid var(--border);margin-top:12px;padding-top:10px;">
@@ -633,6 +634,15 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
             </label>
           </div>
           <div id="mobDevLocksList" style="display:grid;gap:6px;"></div>
+        </div>
+
+        <div style="border-top:1px solid var(--border);margin-top:12px;padding-top:10px;">
+          <strong style="font-size:13px;display:block;margin-bottom:6px;">📝 تسجيل حضور/انصراف يدوي لموظف</strong>
+          <select id="mobManualEmp" style="width:100%;padding:9px 10px;border:1px solid var(--border);border-radius:10px;margin-bottom:8px;background:var(--surface);"></select>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <button class="btn btn-green btn-sm" id="mobManualInBtn" style="padding:9px;">✅ تسجيل حضور</button>
+            <button class="btn btn-red btn-sm" id="mobManualOutBtn" style="padding:9px;">🏁 تسجيل انصراف</button>
+          </div>
         </div>
       </div>
 
@@ -1658,7 +1668,7 @@ document.getElementById("mCloudSaveBtn").addEventListener("click", ()=>{
 
 /* === GPS ATTENDANCE (50m Geofence + Demo Mode) === */
 const DEFAULT_ATT_SHEET_URL = "https://script.google.com/macros/s/AKfycbxQVXUSpIjqMg6T3_KRQboOoUqOCsZgJWmU8GlZ3RHuPfm3raUaiu-rLzBSt3RrsBdA6A/exec";
-function pushAttendToSheet(rec) {
+function pushAttendToSheet(rec, showFeedback) {
   try {
     const url = (state.attendanceConfig && state.attendanceConfig.sheetWebhookUrl) || DEFAULT_ATT_SHEET_URL;
     if (!url) return;
@@ -1667,8 +1677,14 @@ function pushAttendToSheet(rec) {
       mode: "no-cors",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify(rec)
-    }).catch(() => {});
-  } catch (e) {}
+    }).then(() => {
+      if (showFeedback) toast("تم إرسال سطر التجربة لـ Google Sheet ✓");
+    }).catch(() => {
+      if (showFeedback) toast("تعذر الإرسال للشيت — تأكد من رفع الملف على GitHub وإعداد Anyone", true);
+    });
+  } catch (e) {
+    if (showFeedback) toast("خطأ أثناء الإرسال للشيت", true);
+  }
 }
 const DEFAULT_ATT_CFG = {
   label: "FAY Cafe — كامب شيزار (منصور فهمي)",
@@ -1779,23 +1795,88 @@ function renderAttend() {
   const todayKey = new Date().toISOString().slice(0, 10);
   const todayLogs = state.attendance.filter(r => (r.ts || "").slice(0, 10) === todayKey).slice().reverse();
   document.getElementById("attTodayCount").textContent = todayLogs.length + " حركة";
+  const isOwn = currentUser && currentUser.role === "owner";
+  const mSel = document.getElementById("mobManualEmp");
+  if (mSel && isOwn) {
+    const prev = mSel.value;
+    mSel.innerHTML = (state.users || []).map(u => `<option value="${esc(u.name)}">${esc(u.name)} (${esc(ROLES[u.role]?.label || u.role)})</option>`).join("");
+    if (prev && [...mSel.options].some(o => o.value === prev)) mSel.value = prev;
+  }
   const logEl = document.getElementById("attLogList");
   if (!todayLogs.length) {
     logEl.innerHTML = `<div style="text-align:center;color:var(--ink-3);padding:12px;">لا توجد حركات اليوم بعد</div>`;
   } else {
     logEl.innerHTML = todayLogs.map(r => `
-      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);">
-        <div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:8px 0;border-bottom:1px solid var(--border);">
+        <div style="flex:1;min-width:0;">
           <strong>${esc(r.name)}</strong>
           <span class="pill ${r.type==="in"?"pill-teal":"pill-amber"}" style="margin-right:4px;font-size:10px;">${r.type==="in"?"حضور":"انصراف"}</span>
-          <div style="font-size:11px;color:var(--ink-3);">${r.source==="pc" ? "🖥️ كمبيوتر الكاشير" : (r.demo ? "🧪 تجريبي" : ("📍 " + (r.dist ?? "-") + " متر"))}${r.durText ? " • اشتغل " + esc(r.durText) : ""}</div>
+          <div style="font-size:11px;color:var(--ink-3);">${r.source==="pc" ? "🖥️ كمبيوتر الكاشير" : (r.source==="manual" ? "📝 يدوي - المالك" : (r.demo ? "🧪 تجريبي" : ("📍 " + (r.dist ?? "-") + " متر")))}${r.durText ? " • اشتغل " + esc(r.durText) : ""}</div>
         </div>
-        <strong style="direction:ltr;font-size:12px;">${fmtTime(r.ts)}</strong>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <strong style="direction:ltr;font-size:12px;">${fmtTime(r.ts)}</strong>
+          ${isOwn ? `<button class="btn btn-sm" style="background:var(--surface-2);color:var(--dark);padding:4px 7px;font-size:12px;border:1px solid var(--border);" data-mob-edit-att="${esc(r.id)}" title="تعديل الوقت">✏️</button><button class="btn btn-sm" style="background:var(--red-soft);color:var(--red);padding:4px 7px;font-size:12px;" data-mob-del-att="${esc(r.id)}" title="مسح">🗑️</button>` : ""}
+        </div>
       </div>
     `).join("");
+    if (isOwn) {
+      logEl.querySelectorAll("[data-mob-edit-att]").forEach(b => b.addEventListener("click", () => {
+        const rid = b.dataset.mobEditAtt;
+        const rec = state.attendance.find(x => x.id === rid);
+        if (!rec) return;
+        const d = new Date(rec.ts);
+        const hhmm = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+        openSheet("تعديل وقت " + (rec.type==="in"?"حضور":"انصراف") + " — " + rec.name, `
+          <div style="padding:8px 0;">
+            <label style="font-size:12.5px;font-weight:700;display:block;margin-bottom:6px;">الوقت الجديد:</label>
+            <input type="time" id="mobEditAttTime" value="${hhmm}" style="width:100%;padding:12px;font-size:16px;font-weight:800;direction:ltr;text-align:center;">
+          </div>
+        `, `<button class="btn btn-ghost" onclick="closeSheet()">إلغاء</button><button class="btn btn-primary" id="mobSaveEditAtt">💾 حفظ الوقت</button>`);
+        document.getElementById("mobSaveEditAtt").addEventListener("click", () => {
+          const val = document.getElementById("mobEditAttTime").value;
+          if (!val || !val.includes(":")) return toast("اختر وقت صحيح", true);
+          const [hh, mm] = val.split(":").map(Number);
+          const nd = new Date(rec.ts);
+          nd.setHours(hh, mm, 0, 0);
+          rec.ts = nd.toISOString();
+          rec.note = "معدّل - " + currentUser.name;
+          recalcAttDurations(rec.name);
+          saveState();
+          closeSheet();
+          renderAttend();
+          toast("تم تعديل الوقت بنجاح ✓");
+        });
+      }));
+      logEl.querySelectorAll("[data-mob-del-att]").forEach(b => b.addEventListener("click", () => {
+        const rid = b.dataset.mobDelAtt;
+        const rec = state.attendance.find(x => x.id === rid);
+        if (!rec) return;
+        openSheet("تأكيد مسح الحركة", `<div style="padding:10px 0;font-size:13.5px;">هل أنت متأكد من مسح <strong>${rec.type==="in"?"حضور":"انصراف"} ${esc(rec.name)}</strong> الساعة <strong style="direction:ltr;">${fmtTime(rec.ts)}</strong>؟</div>`,
+          `<button class="btn btn-ghost" onclick="closeSheet()">إلغاء</button><button class="btn btn-red" id="mobConfirmDelAtt">🗑️ مسح</button>`);
+        document.getElementById("mobConfirmDelAtt").addEventListener("click", () => {
+          state.attendance = state.attendance.filter(x => x.id !== rid);
+          saveState();
+          closeSheet();
+          renderAttend();
+          toast("تم مسح الحركة ✓");
+        });
+      }));
+    }
   }
 }
 
+function recalcAttDurations(empName) {
+  let lastIn = null;
+  state.attendance.forEach(r => {
+    if (r.name !== empName) return;
+    if (r.type === "in") { lastIn = r; }
+    else if (r.type === "out" && lastIn) {
+      r.durMs = Math.max(0, new Date(r.ts).getTime() - new Date(lastIn.ts).getTime());
+      r.durText = fmtDur(r.durMs);
+      lastIn = null;
+    }
+  });
+}
 function doPunch(type) {
   ensureAttState();
   const cfg = state.attendanceConfig;
@@ -1838,6 +1919,60 @@ function doPunch(type) {
     commit(gps, false);
   });
 }
+
+
+function doManualPunchMob(type) {
+  if (!currentUser || currentUser.role !== "owner") return toast("متاح لصاحب المكان فقط", true);
+  ensureAttState();
+  const sel = document.getElementById("mobManualEmp");
+  const empName = sel ? sel.value : "";
+  if (!empName) return toast("اختار الموظف الأول", true);
+  const emp = (state.users || []).find(u => u.name === empName) || { name: empName, role: "captain" };
+  const openRec = getOpenCheckIn(emp.name);
+  if (type === "in" && openRec) return toast(emp.name + " مسجل حضور بالفعل", true);
+  if (type === "out" && !openRec) return toast(emp.name + " مش مسجل حضور", true);
+  const nowIso = new Date().toISOString();
+  const rec = {
+    id: Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+    name: emp.name,
+    role: emp.role,
+    type,
+    ts: nowIso,
+    source: "manual",
+    dist: null,
+    acc: null,
+    demo: false,
+    note: "يدوي - " + currentUser.name
+  };
+  if (type === "out" && openRec) {
+    rec.durMs = Math.max(0, new Date(nowIso).getTime() - new Date(openRec.ts).getTime());
+    rec.durText = fmtDur(rec.durMs);
+  }
+  state.attendance.push(rec);
+  saveState();
+  pushAttendToSheet(rec);
+  renderAttend();
+  toast(type === "in" ? ("تم تسجيل حضور " + emp.name + " يدوياً ✅") : ("تم تسجيل انصراف " + emp.name + " يدوياً 🏁"));
+}
+const mobManIn = document.getElementById("mobManualInBtn");
+const mobManOut = document.getElementById("mobManualOutBtn");
+if (mobManIn) mobManIn.addEventListener("click", () => doManualPunchMob("in"));
+if (mobManOut) mobManOut.addEventListener("click", () => doManualPunchMob("out"));
+
+
+const mobTestBtnEl = document.getElementById("mobTestSheetBtn");
+if (mobTestBtnEl) mobTestBtnEl.addEventListener("click", () => {
+  pushAttendToSheet({
+    name: currentUser.name + " (اختبار)",
+    role: currentUser.role,
+    type: "in",
+    ts: new Date().toISOString(),
+    source: "mobile",
+    dist: 0,
+    demo: true,
+    note: "سطر اختبار الربط"
+  }, true);
+});
 
 document.getElementById("attCheckGpsBtn").addEventListener("click", () => readGps());
 document.getElementById("attInBtn").addEventListener("click", () => doPunch("in"));
