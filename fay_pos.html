@@ -2967,9 +2967,8 @@ function renderTables() {
     const pillText = t.zone === "void"
       ? (busy ? "يحتاج مراجعة" : "فارغ")
       : (checkOut ? "شيك مطبوع" : (busy ? "مفتوحة" : (t.zone === "takeaway" ? "سريع" : "متاحة")));
-    const itemsLbl = totals.count === 1 ? "صنف واحد" : (totals.count === 2 ? "صنفين" : `${totals.count} أصناف`);
     const metaText = busy
-      ? `<div style="font-weight:700;">${itemsLbl}</div><div style="margin-top:2px;">ميعاد الفتح: <span dir="ltr" style="display:inline-block;">${fmtTime(ord.openedAt)}</span></div><div style="font-weight:700;color:var(--ink-2);margin-top:2px;">👤 ${esc(ord.openedBy || "-")}</div>`
+      ? `<div dir="rtl" style="font-weight:700;">${totals.count} صنف</div><div dir="rtl" style="margin-top:2px;">ميعاد الفتح: <span dir="ltr" style="display:inline-block;">${fmtTime(ord.openedAt)}</span></div><div dir="rtl" style="font-weight:700;color:var(--ink-2);margin-top:2px;">👤 ${esc(ord.openedBy || "-")}</div>`
       : "لا يوجد طلب";
     card.innerHTML = `
       <div class="table-card-top">
