@@ -774,6 +774,7 @@ table.data-table tr:hover td { background: #f0f7f7; }
       <button class="nav-btn active" data-view="pos">🧾 الكاشير</button>
       <button class="nav-btn" data-view="tables">🪑 الترابيزات</button>
       <button class="nav-btn" data-view="shifts">🕒 الشفتات</button>
+      <button class="nav-btn" data-view="attend">⏱️ الحضور</button>
       <button class="nav-btn" data-view="reports">📊 الفواتير والتقارير</button>
       <button class="nav-btn" data-view="menu">☕ المنيو</button>
       <button class="nav-btn" data-view="inventory">📦 المخزن</button>
@@ -954,7 +955,79 @@ table.data-table tr:hover td { background: #f0f7f7; }
     </section>
 
     <!-- 4. REPORTS VIEW -->
-    <section class="view" id="view-reports">
+    <section class="view" id="view-attend">
+    <div class="section-head">
+      <div>
+        <h2 class="section-title">⏱️ الحضور والانصراف</h2>
+        <div class="muted" style="font-size:12.5px;">تسجيل مباشر من كمبيوتر الكاشير (بدون GPS) ومزامنة لحظية مع الموبايل</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span class="pill pill-gray" id="posAttStatusPill">⚪ غير مسجل حضور</span>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-bottom:14px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;padding:16px;">
+      <div>
+        <div style="font-size:17px;font-weight:900;color:var(--dark);" id="posAttUserName">—</div>
+        <div class="muted" style="font-size:12.5px;margin-top:2px;" id="posAttSince">جاهز لتسجيل الحضور لبدء الشفت</div>
+      </div>
+      <div style="display:flex;gap:10px;">
+        <button class="btn btn-green" id="posAttInBtn" style="padding:12px 20px;font-size:14px;">✅ تسجيل حضور</button>
+        <button class="btn btn-red" id="posAttOutBtn" style="padding:12px 20px;font-size:14px;">🏁 تسجيل انصراف</button>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-bottom:14px;padding:16px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="margin:0;font-size:15px;">📋 سجل الحضور والانصراف اليوم</h3>
+        <span class="pill pill-teal" id="posAttTodayCount">0 حركة</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>الموظف</th>
+              <th>الحركة</th>
+              <th>الوقت</th>
+              <th>المصدر</th>
+              <th>المدة</th>
+            </tr>
+          </thead>
+          <tbody id="posAttLogBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel" id="posAttOwnerBox" style="display:none;padding:16px;">
+      <h3 style="margin:0 0 10px;font-size:15px;">⚙️ إعدادات موقع الموبايل (صاحب المكان)</h3>
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;">
+          <span>نطاق المسافة (متر):</span>
+          <input type="number" id="posAttRadiusInput" min="10" max="500" value="50" style="width:90px;">
+        </label>
+        <button class="btn btn-dark btn-sm" id="posAttSaveRadiusBtn">حفظ النطاق</button>
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
+          <input type="checkbox" id="posAttDemoToggle">
+          <span>🧪 وضع تجريبي للموبايل (تخطي شرط الـ GPS)</span>
+        </label>
+        <span class="muted" style="font-size:12px;direction:ltr;" id="posAttCoordsTxt"></span>
+      </div>
+
+      <div style="border-top:1px solid var(--border);margin-top:14px;padding-top:12px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+          <h4 style="margin:0;font-size:14px;">🔐 قفل الأجهزة على الموبايل (Device Lock)</h4>
+          <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;">
+            <input type="checkbox" id="posDevLockToggle" checked>
+            <span>تفعيل قفل الأجهزة</span>
+          </label>
+        </div>
+        <div class="muted" style="font-size:12px;margin-bottom:8px;">كل موظف يربط حسابه بموبايل واحد فقط (كمبيوتر الكاشير وحساب صاحب المكان مستثنيين).</div>
+        <div id="posDevLocksList" style="display:grid;gap:6px;"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="view-reports">
       <div class="section-head">
         <div class="section-title">الفواتير والتقارير</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -1612,6 +1685,7 @@ function switchView(viewName) {
   if (viewName === "pos") renderPOS();
   if (viewName === "tables") renderTables();
   if (viewName === "shifts") renderShifts();
+  if (viewName === "attend") renderAttendPC();
   if (viewName === "reports") renderReports();
   if (viewName === "menu") renderMenuManager();
   if (viewName === "inventory") renderInventory();
@@ -2895,6 +2969,11 @@ function renderShifts() {
 
 document.getElementById("btnOpenShift").addEventListener("click", () => {
   if (!requirePerm("manage_shift")) return;
+  if (!getOpenCheckIn(currentUser.name)) {
+    toast("لازم تسجل حضور الأول قبل فتح الشفت!", "err");
+    switchView("attend");
+    return;
+  }
   openModal("فتح شفت جديد", `
     <div class="form-grid">
       <div class="field">
@@ -4186,6 +4265,195 @@ if (btnViewFb) {
     }
   });
 }
+
+
+/* === PC ATTENDANCE (No GPS Needed + Synced with Mobile) === */
+const DEFAULT_ATT_SHEET_URL_PC = "https://script.google.com/macros/s/AKfycbxQVXUSpIjqMg6T3_KRQboOoUqOCsZgJWmU8GlZ3RHuPfm3raUaiu-rLzBSt3RrsBdA6A/exec";
+function pushAttendToSheetPC(rec) {
+  try {
+    const url = (state.attendanceConfig && state.attendanceConfig.sheetWebhookUrl) || DEFAULT_ATT_SHEET_URL_PC;
+    if (!url) return;
+    fetch(url, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(rec)
+    }).catch(() => {});
+  } catch (e) {}
+}
+const DEFAULT_ATT_CFG_PC = {
+  label: "FAY Cafe — كامب شيزار (منصور فهمي)",
+  lat: 31.21,
+  lng: 29.92,
+  radius: 50,
+  demoMode: true
+};
+function ensureAttState() {
+  if (!state.attendanceConfig || typeof state.attendanceConfig !== "object") {
+    state.attendanceConfig = { ...DEFAULT_ATT_CFG_PC };
+  }
+  if (!Array.isArray(state.attendance)) state.attendance = [];
+}
+function fmtDurAtt(ms) {
+  const mins = Math.max(0, Math.round(ms / 60000));
+  return `${Math.floor(mins / 60)} س ${mins % 60} د`;
+}
+function getOpenCheckIn(userName) {
+  ensureAttState();
+  const mine = state.attendance.filter(r => r.name === userName);
+  if (!mine.length) return null;
+  const last = mine[mine.length - 1];
+  return last.type === "in" ? last : null;
+}
+function renderAttendPC() {
+  ensureAttState();
+  const cfg = state.attendanceConfig;
+  const nameEl = document.getElementById("posAttUserName");
+  if (!nameEl) return;
+  nameEl.textContent = currentUser.name;
+  const openRec = getOpenCheckIn(currentUser.name);
+  const pill = document.getElementById("posAttStatusPill");
+  const since = document.getElementById("posAttSince");
+  const inBtn = document.getElementById("posAttInBtn");
+  const outBtn = document.getElementById("posAttOutBtn");
+  if (openRec) {
+    pill.className = "pill pill-teal";
+    pill.textContent = "🟢 حاضر الآن";
+    since.textContent = "مسجل حضور منذ " + fmtTime(openRec.ts) + " (" + fmtDurAtt(Date.now() - new Date(openRec.ts).getTime()) + ")";
+    inBtn.disabled = true;
+    outBtn.disabled = false;
+  } else {
+    pill.className = "pill pill-gray";
+    pill.textContent = "⚪ غير مسجل حضور";
+    since.textContent = "سجّل حضورك الأول عشان تقدر تفتح الشفت";
+    inBtn.disabled = false;
+    outBtn.disabled = true;
+  }
+
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const todayLogs = state.attendance.filter(r => (r.ts || "").slice(0, 10) === todayKey).slice().reverse();
+  document.getElementById("posAttTodayCount").textContent = todayLogs.length + " حركة";
+  const body = document.getElementById("posAttLogBody");
+  if (!todayLogs.length) {
+    body.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--ink-3);padding:18px;">لا توجد حركات اليوم بعد</td></tr>`;
+  } else {
+    body.innerHTML = todayLogs.map(r => {
+      const srcTxt = r.source === "pc" ? "🖥️ كمبيوتر الكاشير" : (r.demo ? "📱 موبايل (تجريبي)" : `📱 موبايل (${r.dist ?? "-"} م)`);
+      return `<tr>
+        <td><strong>${esc(r.name)}</strong></td>
+        <td><span class="pill ${r.type==="in"?"pill-teal":"pill-amber"}">${r.type==="in"?"حضور":"انصراف"}</span></td>
+        <td style="direction:ltr;">${fmtTime(r.ts)}</td>
+        <td>${srcTxt}</td>
+        <td>${r.durText ? esc(r.durText) : "—"}</td>
+      </tr>`;
+    }).join("");
+  }
+
+  const ownerBox = document.getElementById("posAttOwnerBox");
+  if (ownerBox) {
+    ownerBox.style.display = currentUser.role === "owner" ? "block" : "none";
+    document.getElementById("posAttRadiusInput").value = cfg.radius || 50;
+    document.getElementById("posAttDemoToggle").checked = Boolean(cfg.demoMode);
+    document.getElementById("posAttCoordsTxt").textContent = `${cfg.label || "Cafe"} (${Number(cfg.lat).toFixed(5)}, ${Number(cfg.lng).toFixed(5)})`;
+    renderDeviceLocksPC();
+  }
+}
+function doPunchPC(type) {
+  ensureAttState();
+  const openRec = getOpenCheckIn(currentUser.name);
+  if (type === "in" && openRec) return toast("أنت مسجل حضور بالفعل", "err");
+  if (type === "out" && !openRec) return toast("لازم تسجل حضور الأول", "err");
+  const nowIso = new Date().toISOString();
+  const rec = {
+    id: Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+    name: currentUser.name,
+    role: currentUser.role,
+    type,
+    ts: nowIso,
+    source: "pc",
+    dist: 0,
+    acc: 0,
+    demo: false
+  };
+  if (type === "out" && openRec) {
+    rec.durMs = Math.max(0, new Date(nowIso).getTime() - new Date(openRec.ts).getTime());
+    rec.durText = fmtDurAtt(rec.durMs);
+  }
+  state.attendance.push(rec);
+  saveState();
+  pushAttendToSheetPC(rec);
+  renderAttendPC();
+  toast(type === "in" ? "تم تسجيل حضورك من الكاشير ✅" : ("تم تسجيل انصرافك (" + (rec.durText || "") + ") 🏁"));
+}
+document.getElementById("posAttInBtn").addEventListener("click", () => doPunchPC("in"));
+document.getElementById("posAttOutBtn").addEventListener("click", () => doPunchPC("out"));
+document.getElementById("posAttSaveRadiusBtn").addEventListener("click", () => {
+  ensureAttState();
+  const r = Math.max(10, Math.min(500, Number(document.getElementById("posAttRadiusInput").value) || 50));
+  state.attendanceConfig.radius = r;
+  saveState();
+  renderAttendPC();
+  toast("تم تحديث نطاق الموبايل إلى " + r + " متر");
+});
+document.getElementById("posAttDemoToggle").addEventListener("change", e => {
+  ensureAttState();
+  state.attendanceConfig.demoMode = e.target.checked;
+  saveState();
+  toast(e.target.checked ? "تم تفعيل الوضع التجريبي للموبايل" : "تم تفعيل شرط المسافة الحقيقي للموبايل");
+});
+
+
+function ensureDeviceLocksPC() {
+  if (!state.deviceLocks || typeof state.deviceLocks !== "object") state.deviceLocks = {};
+  if (state.deviceLockEnabled === undefined) state.deviceLockEnabled = true;
+}
+function renderDeviceLocksPC() {
+  ensureDeviceLocksPC();
+  const toggle = document.getElementById("posDevLockToggle");
+  if (toggle) toggle.checked = state.deviceLockEnabled !== false;
+  const box = document.getElementById("posDevLocksList");
+  if (!box) return;
+  const users = (state.users || []).filter(u => u.role !== "owner");
+  box.innerHTML = users.map(u => {
+    const key = u.username || u.name;
+    const lock = state.deviceLocks[key];
+    return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);">
+      <div>
+        <strong>${esc(u.name)}</strong>
+        <span class="pill ${lock ? "pill-teal" : "pill-gray"}" style="margin-right:6px;font-size:11px;">${lock ? "🔒 مرتبط بجهاز" : "⚪ غير مرتبط بعد"}</span>
+        ${lock && lock.lockedAt ? `<span class="muted" style="font-size:11px;margin-right:6px;direction:ltr;">${fmtDateTime(lock.lockedAt)}</span>` : ""}
+      </div>
+      ${lock ? `<button class="btn btn-red btn-sm" data-unlock-dev="${esc(key)}">🔓 فك الربط</button>` : `<span class="muted" style="font-size:11px;">هيتربط أول ما يفتح من موبايله</span>`}
+    </div>`;
+  }).join("");
+  box.querySelectorAll("[data-unlock-dev]").forEach(b => b.addEventListener("click", () => {
+    const k = b.dataset.unlockDev;
+    delete state.deviceLocks[k];
+    saveState();
+    renderDeviceLocksPC();
+    toast("تم فك ربط جهاز " + k + " — يقدر يسجل دخول من موبايل جديد الآن");
+  }));
+}
+document.getElementById("posDevLockToggle").addEventListener("change", e => {
+  ensureDeviceLocksPC();
+  state.deviceLockEnabled = e.target.checked;
+  saveState();
+  toast(e.target.checked ? "تم تفعيل قفل الأجهزة على الموبايل" : "تم إيقاف قفل الأجهزة مؤقتاً");
+});
+
+
+/* === PC FIXED 30-MINUTE AUTO RE-LOGIN (NO ACTIVITY RESET) === */
+const PC_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
+let pcSessionStartedAt = Date.now();
+setInterval(() => {
+  const ov = document.getElementById("lockScreen");
+  if (!ov || ov.classList.contains("open")) { pcSessionStartedAt = Date.now(); return; }
+  if (Date.now() - pcSessionStartedAt >= PC_IDLE_TIMEOUT_MS) {
+    pcSessionStartedAt = Date.now();
+    openLockScreen();
+    toast("مرّت 30 دقيقة — أعد تسجيل الدخول", "err");
+  }
+}, 15 * 1000);
 
 /* Init */
 renderTopbar();

@@ -139,7 +139,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
   justify-content: center;
   gap: 2px;
   color: var(--ink-3);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
   position: relative;
 }
@@ -453,6 +453,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 
   <!-- MAIN VIEWS -->
   <main class="m-main">
+    <div id="ownerPreviewBar" style="display:none;background:#fef5da;border:1px solid #d99a1e;color:#7a5200;border-radius:12px;padding:8px 12px;margin-bottom:10px;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:800;">
+      <span id="ownerPreviewTxt">👑 وضع معاينة</span>
+      <button class="btn btn-dark btn-sm" id="ownerPreviewExitBtn" style="padding:5px 10px;font-size:11.5px;">رجوع لحسابي</button>
+    </div>
 
     <!-- 1. TABLES -->
     <section class="view active" id="v-tables">
@@ -558,6 +562,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
         <button class="btn btn-primary btn-block" id="accSwitchBtn">🔄 تبديل المستخدم / تسجيل خروج</button>
       </div>
 
+      <div class="card" id="ownerImpersonateCard">
+        <div style="font-weight:900;margin-bottom:4px;">👑 معاينة بحساب موظف</div>
+        <p style="font-size:12px;color:var(--ink-2);margin-bottom:10px;">ادخل على حساب أي موظف من موبايلك للمتابعة أو التجربة من غير ما تفك ربط جهازه (Device Lock).</p>
+        <div id="ownerImpList" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"></div>
+      </div>
+
       <div class="card">
         <div style="font-weight:900;margin-bottom:6px;">🌐 الربط المباشر بكمبيوتر الكاشير (Firebase)</div>
         <p style="font-size:12px;color:var(--ink-2);margin-bottom:8px;">
@@ -577,6 +587,64 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
       </div>
     </section>
 
+    <!-- 6. ATTENDANCE (GPS 50m) -->
+    <section class="view" id="v-attend">
+      <div class="card" style="text-align:center;">
+        <div style="font-size:17px;font-weight:900;color:var(--dark);" id="attUserName">—</div>
+        <div style="margin:6px 0 10px;"><span class="pill pill-gray" id="attStatusPill">⚪ غير مسجل حضور</span></div>
+        <div id="attSinceLine" style="font-size:12px;color:var(--ink-2);margin-bottom:10px;"></div>
+
+        <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:10px;margin-bottom:12px;text-align:right;font-size:12.5px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+            <strong id="attLocLabel">📍 FAY Cafe — كامب شيزار (منصور فهمي)</strong>
+            <span class="pill pill-teal" id="attRadiusBadge">50 متر</span>
+          </div>
+          <div id="attDistInfo" style="color:var(--ink-2);font-size:12px;">اضغط «فحص موقعي» لحساب المسافة من الكافيه</div>
+          <button class="btn btn-ghost btn-sm" id="attCheckGpsBtn" style="margin-top:8px;width:100%;">📍 فحص موقعي الآن (GPS)</button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+          <button class="btn btn-green" id="attInBtn" style="padding:13px 8px;font-size:13.5px;">✅ تسجيل حضور</button>
+          <button class="btn btn-red" id="attOutBtn" style="padding:13px 8px;font-size:13.5px;">🏁 تسجيل انصراف</button>
+        </div>
+
+        <label style="display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px;color:var(--amber);font-weight:700;background:var(--amber-soft);padding:8px 10px;border-radius:10px;cursor:pointer;">
+          <input type="checkbox" id="attDemoToggle" style="width:auto;" checked>
+          <span>🧪 وضع تجريبي (تخطي شرط المسافة للتجربة)</span>
+        </label>
+      </div>
+
+      <div class="card" id="attOwnerBox" style="display:none;">
+        <div style="font-weight:900;margin-bottom:8px;">⚙️ إعدادات موقع الكافيه (صاحب المكان)</div>
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
+          <label style="font-size:12px;white-space:nowrap;">النطاق (متر):</label>
+          <input type="number" id="attRadiusInput" min="10" max="500" value="50" style="padding:8px 10px;">
+          <button class="btn btn-dark btn-sm" id="attSaveRadiusBtn">حفظ</button>
+        </div>
+        <button class="btn btn-primary btn-block btn-sm" id="attSetHereBtn">📌 اعتماد موقعي الحالي كموقع الكافيه</button>
+        <div id="attOwnerCoords" style="font-size:11px;color:var(--ink-3);margin-top:6px;direction:ltr;text-align:center;"></div>
+
+        <div style="border-top:1px solid var(--border);margin-top:12px;padding-top:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;">
+            <strong style="font-size:13px;">🔐 قفل الأجهزة (Device Lock)</strong>
+            <label style="display:flex;align-items:center;gap:5px;font-size:11.5px;cursor:pointer;">
+              <input type="checkbox" id="mobDevLockToggle" style="width:auto;" checked>
+              <span>تفعيل</span>
+            </label>
+          </div>
+          <div id="mobDevLocksList" style="display:grid;gap:6px;"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-weight:900;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
+          <span>📋 سجل الحضور اليوم</span>
+          <span style="font-size:11px;color:var(--ink-3);" id="attTodayCount">0 حركة</span>
+        </div>
+        <div id="attLogList" style="font-size:12.5px;color:var(--ink-2);">لا توجد حركات اليوم بعد</div>
+      </div>
+    </section>
+
   </main>
 
   <!-- BOTTOM NAV -->
@@ -585,6 +653,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
     <button class="b-btn" data-v="menu"><span class="ico">☕</span><span>المنيو</span></button>
     <button class="b-btn" data-v="cart"><span class="ico">🧾</span><span>الطلب</span><span class="badge" id="navCartBadge" style="display:none;">0</span></button>
     <button class="b-btn" data-v="live" id="navLiveBtn"><span class="ico">📊</span><span>مباشر</span></button>
+    <button class="b-btn" data-v="attend" id="navAttendBtn"><span class="ico">⏱️</span><span>الحضور</span></button>
     <button class="b-btn" data-v="account" id="navAccountBtn"><span class="ico">👤</span><span>حسابي</span></button>
   </nav>
 </div>
@@ -855,7 +924,7 @@ function renderAll() {
 
   const navAcc = document.getElementById("navAccountBtn");
   if (navAcc) navAcc.style.display = (currentUser.role === "owner") ? "flex" : "none";
-  renderTables(); renderMenu(); renderCart(); renderCartMenu(); renderLive(); renderAccount();
+  renderTables(); renderMenu(); renderCart(); renderCartMenu(); renderLive(); renderAttend(); renderAccount();
 }
 
 function renderTables() {
@@ -1390,12 +1459,45 @@ document.getElementById("mBtnAddExp").addEventListener("click", () => {
 });
 
 
+let ownerPreviewSource = null;
+function updatePreviewBar() {
+  const bar = document.getElementById("ownerPreviewBar");
+  if (!bar) return;
+  if (ownerPreviewSource) {
+    bar.style.display = "flex";
+    document.getElementById("ownerPreviewTxt").textContent = "👑 وضع معاينة: " + currentUser.name;
+  } else {
+    bar.style.display = "none";
+  }
+}
 function renderAccount() {
   document.getElementById("accName").textContent = currentUser.name;
   document.getElementById("accRole").textContent = ROLES[currentUser.role].label;
   document.getElementById("mCloudId").value = cloudCafeId;
   if (cloudCfg) document.getElementById("mCloudCfg").value = JSON.stringify(cloudCfg);
+  const imp = document.getElementById("ownerImpList");
+  if (imp) {
+    const others = (state.users || []).filter(u => u.role !== "owner");
+    imp.innerHTML = others.map(u => `<button class="btn btn-ghost btn-sm" style="border:1px solid var(--border);padding:10px 8px;font-weight:800;" data-imp-u="${esc(u.username || u.name)}">👤 ${esc(u.name)}</button>`).join("");
+    imp.querySelectorAll("[data-imp-u]").forEach(b => b.addEventListener("click", () => {
+      const target = (state.users || []).find(x => (x.username || x.name) === b.dataset.impU);
+      if (!target) return;
+      ownerPreviewSource = currentUser;
+      currentUser = target;
+      updatePreviewBar();
+      goView("tables");
+      toast("أنت الآن في وضع معاينة حساب " + target.name);
+    }));
+  }
 }
+document.getElementById("ownerPreviewExitBtn").addEventListener("click", () => {
+  if (!ownerPreviewSource) return;
+  currentUser = ownerPreviewSource;
+  ownerPreviewSource = null;
+  updatePreviewBar();
+  goView("account");
+  toast("رجعت لحسابك (" + currentUser.name + ")");
+});
 
 /* Login */
 function openLogin() {
@@ -1414,17 +1516,80 @@ function openLogin() {
   }));
   document.getElementById("loginOv").classList.add("open");
 }
+const FAY_DEV_KEY = "fay_cafe_device_id";
+const FAY_MOB_SESSION_KEY = "fay_cafe_mob_session";
+function saveMobSession(usr) {
+  try {
+    if (usr && usr.role !== "owner") localStorage.setItem(FAY_MOB_SESSION_KEY, JSON.stringify({ username: usr.username || usr.name, at: Date.now() }));
+    else localStorage.removeItem(FAY_MOB_SESSION_KEY);
+  } catch (e) {}
+}
+function clearMobSession() { try { localStorage.removeItem(FAY_MOB_SESSION_KEY); } catch (e) {} }
+function tryAutoLoginMobile() {
+  try {
+    ensureDeviceLocks();
+    if (state.deviceLockEnabled === false) return false;
+    const raw = localStorage.getItem(FAY_MOB_SESSION_KEY);
+    if (!raw) return false;
+    const s = JSON.parse(raw);
+    const usr = (state.users || []).find(x => (x.username || x.name) === s.username);
+    if (!usr || usr.role === "owner") { clearMobSession(); return false; }
+    const lockKey = usr.username || usr.name;
+    const lock = state.deviceLocks[lockKey];
+    if (!lock || lock.deviceId !== getDeviceId()) { clearMobSession(); return false; }
+    currentUser = usr;
+    document.getElementById("loginOv").classList.remove("open");
+    goView("tables");
+    return true;
+  } catch (e) { return false; }
+}
+function getDeviceId() {
+  try {
+    let id = localStorage.getItem(FAY_DEV_KEY);
+    if (!id) {
+      id = "dev_" + Math.random().toString(36).slice(2, 10) + "_" + Date.now().toString(36);
+      localStorage.setItem(FAY_DEV_KEY, id);
+    }
+    return id;
+  } catch (e) {
+    return "dev_mem_" + Math.random().toString(36).slice(2, 8);
+  }
+}
+function ensureDeviceLocks() {
+  if (!state.deviceLocks || typeof state.deviceLocks !== "object") state.deviceLocks = {};
+  if (state.deviceLockEnabled === undefined) state.deviceLockEnabled = true;
+}
 function doLogin() {
   const u = document.getElementById("lUser").value.trim().toLowerCase();
   const p = document.getElementById("lPass").value;
   const usr = state.users.find(x=>(x.username||"").toLowerCase()===u && x.password===p);
   if (!usr) { document.getElementById("lErr").textContent = "بيانات الدخول غير صحيحة"; return; }
+  ensureDeviceLocks();
+  if (state.deviceLockEnabled !== false && usr.role !== "owner") {
+    const devId = getDeviceId();
+    const lockKey = usr.username || usr.name;
+    const locked = state.deviceLocks[lockKey];
+    if (locked && locked.deviceId && locked.deviceId !== devId) {
+      document.getElementById("lErr").textContent = "🔒 الحساب ده مرتبط بجهاز تاني — اطلب من صاحب المكان فك الربط";
+      return;
+    }
+    const otherOwner = Object.entries(state.deviceLocks).find(([k, v]) => k !== lockKey && v && v.deviceId === devId);
+    if (otherOwner) {
+      document.getElementById("lErr").textContent = "🔒 الموبايل ده مرتبط بحساب (" + otherOwner[0] + ") بالفعل — اطلب من صاحب المكان فك الربط";
+      return;
+    }
+    if (!locked) {
+      state.deviceLocks[lockKey] = { deviceId: devId, name: usr.name, lockedAt: new Date().toISOString() };
+      saveState();
+    }
+  }
   currentUser = usr;
+  saveMobSession(usr);
   document.getElementById("loginOv").classList.remove("open");
   goView("tables"); toast("أهلاً يا " + usr.name);
 }
-document.getElementById("mUserBtn").addEventListener("click", openLogin);
-document.getElementById("accSwitchBtn").addEventListener("click", openLogin);
+document.getElementById("mUserBtn").addEventListener("click", () => { ownerPreviewSource = null; updatePreviewBar(); clearMobSession(); openLogin(); });
+document.getElementById("accSwitchBtn").addEventListener("click", () => { ownerPreviewSource = null; updatePreviewBar(); clearMobSession(); openLogin(); });
 document.getElementById("lSubmit").addEventListener("click", doLogin);
 
 /* Firebase Cloud Sync */
@@ -1464,6 +1629,16 @@ async function initCloud() {
         applyingRemote = true;
         state = JSON.parse(snap.data().payload);
         try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
+        ensureDeviceLocks();
+        if (!ownerPreviewSource && state.deviceLockEnabled !== false && currentUser && currentUser.role !== "owner" && !document.getElementById("loginOv").classList.contains("open")) {
+          const lk = currentUser.username || currentUser.name;
+          const lo = state.deviceLocks[lk];
+          if (!lo || lo.deviceId !== getDeviceId()) {
+            clearMobSession();
+            openLogin();
+            toast("تم فك ربط جهازك — سجّل دخول من جديد", true);
+          }
+        }
         renderAll();
         applyingRemote = false;
       }
@@ -1481,9 +1656,259 @@ document.getElementById("mCloudSaveBtn").addEventListener("click", ()=>{
   } catch (e) { toast("تأكد من نسخ firebaseConfig بصيغة JSON صحيحة", true); }
 });
 
+/* === GPS ATTENDANCE (50m Geofence + Demo Mode) === */
+const DEFAULT_ATT_SHEET_URL = "https://script.google.com/macros/s/AKfycbxQVXUSpIjqMg6T3_KRQboOoUqOCsZgJWmU8GlZ3RHuPfm3raUaiu-rLzBSt3RrsBdA6A/exec";
+function pushAttendToSheet(rec) {
+  try {
+    const url = (state.attendanceConfig && state.attendanceConfig.sheetWebhookUrl) || DEFAULT_ATT_SHEET_URL;
+    if (!url) return;
+    fetch(url, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(rec)
+    }).catch(() => {});
+  } catch (e) {}
+}
+const DEFAULT_ATT_CFG = {
+  label: "FAY Cafe — كامب شيزار (منصور فهمي)",
+  lat: 31.21,
+  lng: 29.92,
+  radius: 50,
+  demoMode: true
+};
+let lastGps = null; // { lat, lng, acc, dist, ts }
+
+function ensureAttState() {
+  if (!state.attendanceConfig || typeof state.attendanceConfig !== "object") {
+    state.attendanceConfig = { ...DEFAULT_ATT_CFG };
+  }
+  if (!Array.isArray(state.attendance)) state.attendance = [];
+}
+function haversineM(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const toRad = d => d * Math.PI / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+function fmtDur(ms) {
+  const mins = Math.max(0, Math.round(ms / 60000));
+  const h = Math.floor(mins / 60), m = mins % 60;
+  return `${h} س ${m} د`;
+}
+function getOpenCheckIn(userName) {
+  ensureAttState();
+  const mine = state.attendance.filter(r => r.name === userName);
+  if (!mine.length) return null;
+  const last = mine[mine.length - 1];
+  return last.type === "in" ? last : null;
+}
+function readGps(cb) {
+  ensureAttState();
+  if (!navigator.geolocation) {
+    toast("الموبايل لا يدعم GPS", true);
+    if (cb) cb(null);
+    return;
+  }
+  const info = document.getElementById("attDistInfo");
+  if (info) info.textContent = "جاري تحديد موقعك...";
+  navigator.geolocation.getCurrentPosition(pos => {
+    const cfg = state.attendanceConfig;
+    const lat = pos.coords.latitude;
+    const lng = pos.coords.longitude;
+    const acc = Math.round(pos.coords.accuracy || 0);
+    const dist = Math.round(haversineM(lat, lng, cfg.lat, cfg.lng));
+    lastGps = { lat, lng, acc, dist, ts: Date.now() };
+    renderAttend();
+    if (cb) cb(lastGps);
+  }, err => {
+    if (info) info.textContent = "تعذر تحديد الموقع — تأكد من تفعيل GPS ومنح الإذن للمتصفح";
+    toast("فعّل الـ GPS واسمح للموقع بالوصول", true);
+    if (cb) cb(null);
+  }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+}
+function renderAttend() {
+  ensureAttState();
+  const cfg = state.attendanceConfig;
+  const nameEl = document.getElementById("attUserName");
+  if (!nameEl) return;
+  nameEl.textContent = currentUser.name;
+  document.getElementById("attLocLabel").textContent = "📍 " + (cfg.label || "موقع الكافيه");
+  document.getElementById("attRadiusBadge").textContent = (cfg.radius || 50) + " متر";
+
+  const demoCb = document.getElementById("attDemoToggle");
+  if (demoCb) demoCb.checked = Boolean(cfg.demoMode);
+
+  const openRec = getOpenCheckIn(currentUser.name);
+  const pill = document.getElementById("attStatusPill");
+  const since = document.getElementById("attSinceLine");
+  const inBtn = document.getElementById("attInBtn");
+  const outBtn = document.getElementById("attOutBtn");
+  if (openRec) {
+    pill.className = "pill pill-teal";
+    pill.textContent = "🟢 حاضر الآن";
+    since.textContent = "مسجل حضور منذ " + fmtTime(openRec.ts) + " (" + fmtDur(Date.now() - new Date(openRec.ts).getTime()) + ")";
+    inBtn.disabled = true;
+    outBtn.disabled = false;
+  } else {
+    pill.className = "pill pill-gray";
+    pill.textContent = "⚪ غير مسجل حضور";
+    since.textContent = "جاهز لتسجيل الحضور";
+    inBtn.disabled = false;
+    outBtn.disabled = true;
+  }
+
+  const info = document.getElementById("attDistInfo");
+  if (lastGps) {
+    const inside = lastGps.dist <= (cfg.radius || 50);
+    info.innerHTML = inside
+      ? `<strong style="color:var(--green);">داخل النطاق ✓</strong> — المسافة: <strong>${lastGps.dist} متر</strong> (دقة ±${lastGps.acc}م)`
+      : `<strong style="color:var(--red);">خارج النطاق ✗</strong> — المسافة: <strong>${lastGps.dist} متر</strong> (دقة ±${lastGps.acc}م)`;
+  }
+
+  const ownerBox = document.getElementById("attOwnerBox");
+  if (ownerBox) {
+    ownerBox.style.display = currentUser.role === "owner" ? "block" : "none";
+    document.getElementById("attRadiusInput").value = cfg.radius || 50;
+    document.getElementById("attOwnerCoords").textContent = `lat: ${Number(cfg.lat).toFixed(5)}, lng: ${Number(cfg.lng).toFixed(5)}`;
+    if (typeof renderDeviceLocksMob === "function") renderDeviceLocksMob();
+  }
+
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const todayLogs = state.attendance.filter(r => (r.ts || "").slice(0, 10) === todayKey).slice().reverse();
+  document.getElementById("attTodayCount").textContent = todayLogs.length + " حركة";
+  const logEl = document.getElementById("attLogList");
+  if (!todayLogs.length) {
+    logEl.innerHTML = `<div style="text-align:center;color:var(--ink-3);padding:12px;">لا توجد حركات اليوم بعد</div>`;
+  } else {
+    logEl.innerHTML = todayLogs.map(r => `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);">
+        <div>
+          <strong>${esc(r.name)}</strong>
+          <span class="pill ${r.type==="in"?"pill-teal":"pill-amber"}" style="margin-right:4px;font-size:10px;">${r.type==="in"?"حضور":"انصراف"}</span>
+          <div style="font-size:11px;color:var(--ink-3);">${r.source==="pc" ? "🖥️ كمبيوتر الكاشير" : (r.demo ? "🧪 تجريبي" : ("📍 " + (r.dist ?? "-") + " متر"))}${r.durText ? " • اشتغل " + esc(r.durText) : ""}</div>
+        </div>
+        <strong style="direction:ltr;font-size:12px;">${fmtTime(r.ts)}</strong>
+      </div>
+    `).join("");
+  }
+}
+
+function doPunch(type) {
+  ensureAttState();
+  const cfg = state.attendanceConfig;
+  const openRec = getOpenCheckIn(currentUser.name);
+  if (type === "in" && openRec) return toast("أنت مسجل حضور بالفعل", true);
+  if (type === "out" && !openRec) return toast("لازم تسجل حضور الأول", true);
+
+  const commit = (gpsObj, isDemo) => {
+    const nowIso = new Date().toISOString();
+    const rec = {
+      id: Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+      name: currentUser.name,
+      role: currentUser.role,
+      type,
+      ts: nowIso,
+      dist: gpsObj ? gpsObj.dist : null,
+      acc: gpsObj ? gpsObj.acc : null,
+      demo: Boolean(isDemo)
+    };
+    if (type === "out" && openRec) {
+      rec.durMs = Math.max(0, new Date(nowIso).getTime() - new Date(openRec.ts).getTime());
+      rec.durText = fmtDur(rec.durMs);
+    }
+    state.attendance.push(rec);
+    saveState();
+    pushAttendToSheet(rec);
+    renderAttend();
+    toast(type === "in" ? "تم تسجيل حضورك ✅" : ("تم تسجيل انصرافك (" + (rec.durText || "") + ") 🏁"));
+  };
+
+  if (cfg.demoMode) {
+    commit(lastGps, true);
+    return;
+  }
+  readGps(gps => {
+    if (!gps) return;
+    if (gps.dist > (cfg.radius || 50)) {
+      return toast(`أنت بعيد عن الكافيه (${gps.dist} متر) — الحد المسموح ${cfg.radius || 50} متر`, true);
+    }
+    commit(gps, false);
+  });
+}
+
+document.getElementById("attCheckGpsBtn").addEventListener("click", () => readGps());
+document.getElementById("attInBtn").addEventListener("click", () => doPunch("in"));
+document.getElementById("attOutBtn").addEventListener("click", () => doPunch("out"));
+document.getElementById("attDemoToggle").addEventListener("change", e => {
+  ensureAttState();
+  state.attendanceConfig.demoMode = e.target.checked;
+  saveState();
+  toast(e.target.checked ? "تم تفعيل الوضع التجريبي" : "تم تفعيل شرط المسافة الحقيقي (GPS)");
+});
+document.getElementById("attSaveRadiusBtn").addEventListener("click", () => {
+  ensureAttState();
+  const r = Math.max(10, Math.min(500, Number(document.getElementById("attRadiusInput").value) || 50));
+  state.attendanceConfig.radius = r;
+  saveState();
+  renderAttend();
+  toast("تم تحديث النطاق إلى " + r + " متر");
+});
+document.getElementById("attSetHereBtn").addEventListener("click", () => {
+  ensureAttState();
+  if (!navigator.geolocation) return toast("الموبايل لا يدعم GPS", true);
+  navigator.geolocation.getCurrentPosition(pos => {
+    state.attendanceConfig.lat = pos.coords.latitude;
+    state.attendanceConfig.lng = pos.coords.longitude;
+    state.attendanceConfig.label = "موقع FAY Cafe المعتمد";
+    lastGps = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: Math.round(pos.coords.accuracy || 0), dist: 0, ts: Date.now() };
+    saveState();
+    renderAttend();
+    toast("تم اعتماد موقعك الحالي كموقع الكافيه ✅");
+  }, () => toast("تعذر تحديد موقعك — فعّل GPS", true), { enableHighAccuracy: true, timeout: 12000 });
+});
+
+
+function renderDeviceLocksMob() {
+  ensureDeviceLocks();
+  const toggle = document.getElementById("mobDevLockToggle");
+  if (toggle) toggle.checked = state.deviceLockEnabled !== false;
+  const box = document.getElementById("mobDevLocksList");
+  if (!box) return;
+  const users = (state.users || []).filter(u => u.role !== "owner");
+  box.innerHTML = users.map(u => {
+    const key = u.username || u.name;
+    const lock = state.deviceLocks[key];
+    return `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:7px 9px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);font-size:12px;">
+      <div>
+        <strong>${esc(u.name)}</strong>
+        <span class="pill ${lock ? "pill-teal" : "pill-gray"}" style="margin-right:4px;font-size:10px;">${lock ? "🔒 مرتبط" : "غير مرتبط"}</span>
+      </div>
+      ${lock ? `<button class="btn btn-red btn-sm" style="padding:5px 9px;font-size:11px;" data-mob-unlock="${esc(key)}">🔓 فك الربط</button>` : `<span style="font-size:10.5px;color:var(--ink-3);">بانتظار أول دخول</span>`}
+    </div>`;
+  }).join("");
+  box.querySelectorAll("[data-mob-unlock]").forEach(b => b.addEventListener("click", () => {
+    const k = b.dataset.mobUnlock;
+    delete state.deviceLocks[k];
+    saveState();
+    renderDeviceLocksMob();
+    toast("تم فك ربط جهاز " + k + " ✓");
+  }));
+}
+const mobDevToggleEl = document.getElementById("mobDevLockToggle");
+if (mobDevToggleEl) mobDevToggleEl.addEventListener("change", e => {
+  ensureDeviceLocks();
+  state.deviceLockEnabled = e.target.checked;
+  saveState();
+  toast(e.target.checked ? "تم تفعيل قفل الأجهزة" : "تم إيقاف قفل الأجهزة مؤقتاً");
+});
+
 renderAll();
 initCloud();
-openLogin();
+if (!tryAutoLoginMobile()) openLogin();
+
 </script>
 </body>
 </html>
