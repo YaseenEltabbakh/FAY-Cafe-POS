@@ -4491,6 +4491,10 @@ const DEFAULT_ATT_CFG_PC = {
 function ensureAttState() {
   if (!state.attendanceConfig || typeof state.attendanceConfig !== "object") {
     state.attendanceConfig = { ...DEFAULT_ATT_CFG_PC };
+  } else if (String(state.attendanceConfig.label || "").includes("سيدي جابر")) {
+    state.attendanceConfig.label = DEFAULT_ATT_CFG_PC.label;
+    state.attendanceConfig.lat = DEFAULT_ATT_CFG_PC.lat;
+    state.attendanceConfig.lng = DEFAULT_ATT_CFG_PC.lng;
   }
   if (!Array.isArray(state.attendance)) state.attendance = [];
 }
@@ -4731,6 +4735,11 @@ document.getElementById("posAttSaveRadiusBtn").addEventListener("click", () => {
 });
 document.getElementById("posAttDemoToggle").addEventListener("change", e => {
   ensureAttState();
+  if (!currentUser || currentUser.role !== "owner") {
+    e.target.checked = Boolean(state.attendanceConfig.demoMode);
+    toast("تخطي شرط الـ GPS متاح لصاحب الكافيه فقط", "err");
+    return;
+  }
   state.attendanceConfig.demoMode = e.target.checked;
   saveState();
   toast(e.target.checked ? "تم تفعيل الوضع التجريبي للموبايل" : "تم تفعيل شرط المسافة الحقيقي للموبايل");
