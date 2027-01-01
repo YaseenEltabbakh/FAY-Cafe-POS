@@ -4835,6 +4835,7 @@ function pushShiftToAccountingSheet(shift) {
     const dt = new Date(shift.openedAt || Date.now());
     const dateStr = dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
     const payload = {
+      shiftId: String(shift.id || ""),
       date: dateStr,
       shiftType: shift.type,
       openedBy: shift.openedBy || "",
