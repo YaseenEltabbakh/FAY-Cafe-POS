@@ -1347,11 +1347,10 @@ document.getElementById("mBtnPay").addEventListener("click", ()=>{
     b.className="btn btn-primary pm";
   }));
   document.getElementById("confirmMobPay").addEventListener("click", ()=>{
-    if (sh.type === "صباحي" && !state.orders.some(o => o.shiftId === sh.id)) {
-      state.nextOrderNo = 1;
-    }
+    const nextNo = computeNextOrderNo(sh);
+    state.nextOrderNo = nextNo + 1;
     const rec = {
-      orderNo: state.nextOrderNo++, shiftId: sh.id, tableId: activeTableId, tableName: tblName(activeTableId),
+      orderNo: nextNo, shiftId: sh.id, tableId: activeTableId, tableName: tblName(activeTableId),
       items: JSON.parse(JSON.stringify(ord.items)), total: tot.total, paymentMethod: method,
       cashAmt: method==="cash"?tot.total:0, visaAmt: method==="visa"?tot.total:0,
       cashier: currentUser.name, createdAt: new Date().toISOString(), status: "paid"
@@ -1379,6 +1378,25 @@ function fmtReceiptTable(name) {
   const s = String(name || "");
   return /^Table\s+(\d+)$/i.test(s) ? "Table No . " + s.match(/\d+/)[0] : s;
 }
+function computeNextOrderNo(shift) {
+  const ref = shift && shift.openedAt ? new Date(shift.openedAt) : new Date();
+  const dKey = ref.getFullYear() + "-" + String(ref.getMonth() + 1).padStart(2, "0") + "-" + String(ref.getDate()).padStart(2, "0");
+  const dayShiftIds = new Set(
+    (state.shifts || []).filter(s => {
+      if (!s || !s.openedAt) return false;
+      const d = new Date(s.openedAt);
+      const k = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      return k === dKey;
+    }).map(s => s.id)
+  );
+  if (shift && shift.id !== undefined) dayShiftIds.add(shift.id);
+  const count = (state.orders || []).filter(o => {
+    if (!o || o.orderNo === "شيك" || o.orderNo === "تقسيم") return false;
+    return dayShiftIds.has(o.shiftId);
+  }).length;
+  return count + 1;
+}
+
 function buildReceiptHtml(o) {
   const sub = o.subtotal !== undefined ? Number(o.subtotal) : (o.items||[]).reduce((s,i)=>s+Number(i.price)*Number(i.qty),0);
   const discAmt = Number(o.discountAmt || 0);

@@ -2591,11 +2591,10 @@ function openCheckoutModal(customItems, isPartialSplit) {
       }
     }
 
-    if (shift.type === "صباحي" && !state.orders.some(o => o.shiftId === shift.id)) {
-      state.nextOrderNo = 1;
-    }
+    const nextNo = computeNextOrderNo(shift);
+    state.nextOrderNo = nextNo + 1;
     const orderRecord = {
-      orderNo: state.nextOrderNo++,
+      orderNo: nextNo,
       shiftId: shift.id,
       tableId: activeTableId,
       tableName: getTableName(activeTableId) + (isPartialSplit ? " (شيك مقسم)" : ""),
@@ -2673,6 +2672,25 @@ function formatReceiptTable(tableName) {
   if (/^Table\s+(\d+)$/i.test(name)) return "Table No . " + name.match(/\d+/)[0];
   return name;
 }
+function computeNextOrderNo(shift) {
+  const ref = shift && shift.openedAt ? new Date(shift.openedAt) : new Date();
+  const dKey = ref.getFullYear() + "-" + String(ref.getMonth() + 1).padStart(2, "0") + "-" + String(ref.getDate()).padStart(2, "0");
+  const dayShiftIds = new Set(
+    (state.shifts || []).filter(s => {
+      if (!s || !s.openedAt) return false;
+      const d = new Date(s.openedAt);
+      const k = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      return k === dKey;
+    }).map(s => s.id)
+  );
+  if (shift && shift.id !== undefined) dayShiftIds.add(shift.id);
+  const count = (state.orders || []).filter(o => {
+    if (!o || o.orderNo === "شيك" || o.orderNo === "تقسيم") return false;
+    return dayShiftIds.has(o.shiftId);
+  }).length;
+  return count + 1;
+}
+
 function formatOrderNum(orderNo) {
   if (orderNo === undefined || orderNo === null || orderNo === "" || orderNo === "شيك" || orderNo === "تقسيم") return "-";
   return String(orderNo);
