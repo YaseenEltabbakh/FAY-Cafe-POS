@@ -563,7 +563,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
       <div class="card" id="mExpCard">
         <div style="font-weight:900;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
           <span>مصروفات / سلف الشفت</span>
-          <button class="btn btn-dark btn-sm" id="mBtnAddExp">➕ تسجيل</button>
+          <div style="display:flex;gap:6px;"><button class="btn btn-ghost btn-sm" id="mBtnVisaToCash" style="border:1px solid #0e7c7b;color:#0e7c7b;">⇄ فيزا←كاش</button><button class="btn btn-dark btn-sm" id="mBtnAddExp">➕ تسجيل</button></div>
         </div>
         <div id="mExpList" style="font-size:12.5px;color:var(--ink-2);"></div>
       </div>
@@ -1509,6 +1509,9 @@ function expCashPartMob(e) {
   if (typeof e.cashAmt === "number" && !isNaN(e.cashAmt)) return e.cashAmt;
   return (e.source === "visa") ? 0 : (Number(e.amount) || 0);
 }
+function shiftVisaToCashMob(sh) {
+  return ((sh && sh.transfers) || []).filter(t => t && t.from === "visa" && t.to === "cash").reduce((s, t) => s + (Number(t.amount) || 0), 0);
+}
 function expVisaPartMob(e) {
   if (!e) return 0;
   if (typeof e.visaAmt === "number" && !isNaN(e.visaAmt)) return e.visaAmt;
@@ -1552,8 +1555,11 @@ function renderLive() {
   const dispCash = isCombLive ? (mCashLive + cash) : cash;
   const dispCashExp = isCombLive ? (mCashExpLive + shCashExp) : shCashExp;
   const baseOpenLive = Number(isCombLive ? mShLive.openingCash : (sh ? sh.openingCash : 0)) || 0;
-  const expDrawerLive = baseOpenLive + dispCash - dispCashExp;
-  const netVisaLive = visa - shVisaExp;
+  const shVisaToCash = shiftVisaToCashMob(sh);
+  const mVisaToCashLive = mShLive ? shiftVisaToCashMob(mShLive) : 0;
+  const dispVisaToCash = isCombLive ? (mVisaToCashLive + shVisaToCash) : shVisaToCash;
+  const expDrawerLive = baseOpenLive + dispCash - dispCashExp + dispVisaToCash;
+  const netVisaLive = visa - shVisaExp - shVisaToCash;
   const canRep = hasPerm("view_reports") || hasPerm("view_live");
   document.getElementById("mLiveKpis").innerHTML = canRep ? `
     <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid var(--border);">
@@ -1580,7 +1586,7 @@ function renderLive() {
       <div style="background:var(--surface-2);border-radius:10px;padding:8px 10px;">
         <div style="font-size:11px;color:var(--ink-2);">فيزا</div>
         <div style="font-size:16px;font-weight:900;margin-top:2px;">${money(visa)}</div>
-        ${shVisaExp > 0 ? `<div style="font-size:10px;color:var(--red);margin-top:2px;">صافي: ${money(netVisaLive)}</div>` : ""}
+        ${(shVisaExp > 0 || shVisaToCash > 0) ? `<div style="font-size:10px;color:var(--red);margin-top:2px;">صافي: ${money(netVisaLive)}</div>` : ""}${shVisaToCash > 0 ? `<div style="font-size:10px;color:#0e7c7b;margin-top:2px;">⇄ محوّل: ${money(shVisaToCash)}</div>` : ""}
       </div>
       <div style="background:var(--surface-2);border-radius:10px;padding:8px 10px;">
         <div style="font-size:11px;color:var(--ink-2);">${isCombLive ? "مصروفات الكاش (الشيفتين)" : "مصروفات الدرج (كاش)"}</div>
@@ -1867,6 +1873,8 @@ function renderLive() {
   const exps = (sh && sh.expenses) ? sh.expenses : [];
   const btnExp = document.getElementById("mBtnAddExp");
   if (btnExp) btnExp.style.display = hasPerm("record_expense") ? "inline-flex" : "none";
+  const btnVtc = document.getElementById("mBtnVisaToCash");
+  if (btnVtc) btnVtc.style.display = (sh && (hasPerm("record_expense") || hasPerm("manage_shift") || (currentUser && currentUser.role === "owner"))) ? "inline-flex" : "none";
   if (expEl) {
     expEl.innerHTML = exps.length ? exps.map(e => `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);">
       <div>
@@ -1893,6 +1901,61 @@ function renderLive() {
     });
   });
 }
+
+
+function openVisaToCashMob() {
+  const sh = currentShift();
+  if (!sh) return toast("افتح شفت الأول");
+  const list = (sh.transfers || []).filter(t => t && t.from === "visa" && t.to === "cash");
+  const tot = list.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+  const itemsHtml = list.length ? list.map(t => `
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);font-size:12px;">
+      <div>
+        <div><strong style="color:#0e7c7b;">${money(t.amount)}</strong>${t.note ? " — " + esc(t.note) : ""}</div>
+        <div style="font-size:10.5px;color:var(--ink-3);">${fmtTime(t.at)} • ${esc(t.by || "-")}</div>
+      </div>
+      <button class="btn btn-ghost btn-sm m-del-vtc" data-id="${esc(String(t.id))}" style="color:var(--red);border:1px solid var(--border);">حذف</button>
+    </div>
+  `).join("") : `<div style="color:var(--ink-3);font-size:12px;">مفيش تحويلات مسجلة في الشفت</div>`;
+
+  openSheet("⇄ تحويل من الفيزا للكاش", `
+    <div style="font-size:12px;color:var(--ink-2);background:var(--surface-2);border-radius:10px;padding:8px 10px;margin-bottom:10px;">
+      بيزود <strong>الدرج كاش</strong> ويخصم من <strong>صافي الفيزا</strong> ويروح عمود <strong>سحب فيزا</strong> في الشيت.
+    </div>
+    <div class="field"><label>المبلغ المحوّل (ج.م)</label><input type="number" id="mVtcAmt" min="1" step="0.5" placeholder="مثال: 500"></div>
+    <div class="field"><label>ملاحظة (اختياري)</label><input type="text" id="mVtcNote" placeholder="مثال: سحب للدرج"></div>
+    <div style="margin-top:10px;font-weight:800;font-size:12px;display:flex;justify-content:space-between;">
+      <span>تحويلات الشفت الحالي</span>
+      <span style="color:#0e7c7b;">${money(tot)}</span>
+    </div>
+    <div>${itemsHtml}</div>
+  `, `<button class="btn btn-ghost" onclick="closeSheet()">إغلاق</button><button class="btn btn-primary" id="mConfirmVtc">⇄ حفظ التحويل</button>`);
+
+  document.querySelectorAll(".m-del-vtc").forEach(b => {
+    b.addEventListener("click", () => {
+      sh.transfers = (sh.transfers || []).filter(t => String(t.id) !== b.dataset.id);
+      saveState(); renderLive(); openVisaToCashMob(); toast("تم حذف التحويل");
+    });
+  });
+
+  document.getElementById("mConfirmVtc").addEventListener("click", () => {
+    const amt = Number(document.getElementById("mVtcAmt").value) || 0;
+    if (amt <= 0) return toast("أدخل مبلغ صحيح");
+    if (!Array.isArray(sh.transfers)) sh.transfers = [];
+    sh.transfers.push({
+      id: Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+      from: "visa",
+      to: "cash",
+      amount: Math.round(amt * 100) / 100,
+      note: document.getElementById("mVtcNote").value.trim(),
+      at: new Date().toISOString(),
+      by: currentUser ? currentUser.name : ""
+    });
+    saveState(); renderLive(); closeSheet(); toast("تم تحويل " + money(amt) + " من الفيزا للكاش ⇄");
+  });
+}
+const _mVtcBtnEl = document.getElementById("mBtnVisaToCash");
+if (_mVtcBtnEl) _mVtcBtnEl.addEventListener("click", openVisaToCashMob);
 
 document.getElementById("mBtnAddExp").addEventListener("click", () => {
   if (!hasPerm("record_expense")) return toast("غير مسموح بصلاحية المصروفات", true);

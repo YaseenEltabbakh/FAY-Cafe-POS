@@ -913,6 +913,7 @@ table.data-table tr:hover td { background: #f0f7f7; }
           <button class="btn btn-ghost" id="btnToggleShiftType" style="border:1px solid var(--border);display:none;">🔄 تغيير نوع الشفت</button>
           <button class="btn btn-ghost" id="btnEditOpeningCash" style="border:1px solid var(--border);display:none;">✏️ تعديل العهدة</button>
           <button class="btn btn-ghost" id="btnEditActiveShift" style="border:1px solid var(--accent);color:var(--accent);display:none;">✏️ تعديل الشفت</button>
+          <button class="btn btn-ghost" id="btnVisaToCash" style="border:1px solid #0e7c7b;color:#0e7c7b;display:none;">⇄ تحويل فيزا ← كاش</button>
           <button class="btn btn-red" id="btnCloseShift">⏹️ تقفيل الشفت الحالي</button>
         </div>
       </div>
@@ -3196,8 +3197,11 @@ function fmtExpSrcBadge(e) {
   if (e && e.source === "visa") return `<span class="pill pill-teal" style="font-size:10px;">💳 فيزا</span>`;
   return `<span class="pill pill-green" style="font-size:10px;">💵 كاش</span>`;
 }
+function shiftVisaToCash(shift) {
+  return ((shift && shift.transfers) || []).filter(t => t && t.from === "visa" && t.to === "cash").reduce((s, t) => s + (Number(t.amount) || 0), 0);
+}
 function calcShiftStats(shift) {
-  if (!shift) return { ordersCount:0, cashSales:0, visaSales:0, totalSales:0, cashExpenses:0, visaExpenses:0, expensesTotal:0, netVisa:0, expectedCash:0 };
+  if (!shift) return { ordersCount:0, cashSales:0, visaSales:0, totalSales:0, cashExpenses:0, visaExpenses:0, expensesTotal:0, visaToCash:0, netVisa:0, expectedCash:0 };
   const sOrders = state.orders.filter(o => o.shiftId === shift.id && o.status === "paid");
   const cashSales = sOrders.reduce((s, o) => s + (o.cashAmt || 0), 0);
   const visaSales = sOrders.reduce((s, o) => s + (o.visaAmt || 0), 0);
@@ -3205,6 +3209,7 @@ function calcShiftStats(shift) {
   const cashExpenses = exps.reduce((s, e) => s + expCashPart(e), 0);
   const visaExpenses = exps.reduce((s, e) => s + expVisaPart(e), 0);
   const expensesTotal = cashExpenses + visaExpenses;
+  const visaToCash = shiftVisaToCash(shift);
   return {
     ordersCount: sOrders.length,
     cashSales,
@@ -3213,8 +3218,9 @@ function calcShiftStats(shift) {
     cashExpenses,
     visaExpenses,
     expensesTotal,
-    netVisa: visaSales - visaExpenses,
-    expectedCash: (Number(shift.openingCash) || 0) + cashSales - cashExpenses
+    visaToCash,
+    netVisa: visaSales - visaExpenses - visaToCash,
+    expectedCash: (Number(shift.openingCash) || 0) + cashSales - cashExpenses + visaToCash
   };
 }
 
@@ -3233,6 +3239,7 @@ function getCombinedDrawerInfo(shift) {
   const combCashExp = mSt.cashExpenses + st.cashExpenses;
   const combVisaExp = mSt.visaExpenses + st.visaExpenses;
   const combVisaSales = mSt.visaSales + st.visaSales;
+  const combVisaToCash = (mSt.visaToCash || 0) + (st.visaToCash || 0);
   return {
     isCombined: true,
     morningShift: mSh,
@@ -3242,7 +3249,8 @@ function getCombinedDrawerInfo(shift) {
     combCashExp,
     combVisaExp,
     combVisaSales,
-    expectedDrawer: baseOpening + combCashSales - combCashExp
+    combVisaToCash,
+    expectedDrawer: baseOpening + combCashSales - combCashExp + combVisaToCash
   };
 }
 
@@ -3252,6 +3260,8 @@ function renderShifts() {
   document.getElementById("btnCloseShift").disabled = !shift || !hasPerm("manage_shift");
   const editActBtn = document.getElementById("btnEditActiveShift");
   if (editActBtn) editActBtn.style.display = (shift && currentUser && currentUser.role === "owner") ? "inline-flex" : "none";
+  const vtcBtn = document.getElementById("btnVisaToCash");
+  if (vtcBtn) vtcBtn.style.display = (shift && (hasPerm("record_expense") || hasPerm("manage_shift") || (currentUser && currentUser.role === "owner"))) ? "inline-flex" : "none";
   const togBtn = document.getElementById("btnToggleShiftType");
   if (togBtn) {
     const showTog = Boolean(shift && currentUser && currentUser.role === "owner");
@@ -3309,7 +3319,7 @@ function renderShifts() {
   const comb = getCombinedDrawerInfo(shift);
   document.getElementById("shiftKpis").innerHTML = canSeeExpected ? `
     <div class="card kpi-card"><div class="kpi-label">حالة الشفت</div><div class="kpi-value" style="font-size:18px;color:${shift?'var(--green)':'var(--red)'}">${shift ? fmtShiftOrd(shift.type) : "مغلق"}</div><div class="kpi-sub">${shift ? `بداية ${fmtTime(shift.openedAt)} — ${esc(shift.openedBy)}` : "اضغط فتح شفت"}</div></div>
-    <div class="card kpi-card"><div class="kpi-label">${comb.isCombined ? "المحصل (كاش الشيفتين + فيزا)" : "المحصل (كاش + فيزا)"}</div><div class="kpi-value" style="color:var(--green);">${money(comb.isCombined ? (comb.combCashSales + st.visaSales) : st.totalSales)}</div><div class="kpi-sub">${comb.isCombined ? `كاش صباحي+مسائي ${money(comb.combCashSales)}` : `كاش ${money(st.cashSales)}`} • فيزا ${money(st.visaSales)}${st.visaExpenses > 0 ? ` (صافي ${money(st.netVisa)})` : ""}</div></div>
+    <div class="card kpi-card"><div class="kpi-label">${comb.isCombined ? "المحصل (كاش الشيفتين + فيزا)" : "المحصل (كاش + فيزا)"}</div><div class="kpi-value" style="color:var(--green);">${money(comb.isCombined ? (comb.combCashSales + st.visaSales) : st.totalSales)}</div><div class="kpi-sub">${comb.isCombined ? `كاش صباحي+مسائي ${money(comb.combCashSales)}` : `كاش ${money(st.cashSales)}`} • فيزا ${money(st.visaSales)}${(st.visaExpenses > 0 || st.visaToCash > 0) ? ` (صافي ${money(st.netVisa)})` : ""}${st.visaToCash > 0 ? ` • ⇄ محوّل ${money(st.visaToCash)}` : ""}</div></div>
     <div class="card kpi-card"><div class="kpi-label">على الترابيزات (متحاسبش)</div><div class="kpi-value" style="color:#d99a1e;">${money(onFloorTotal)}</div><div class="kpi-sub">${openTblKeys.length} ترابيزة مفتوحة • الإجمالي مع المحصل ${money((comb.isCombined ? (comb.combCashSales + st.visaSales) : st.totalSales) + onFloorTotal)}</div></div>
     <div class="card kpi-card"><div class="kpi-label">مصروفات الدرج (كاش)</div><div class="kpi-value" style="color:var(--red);">${money(comb.isCombined ? comb.combCashExp : st.cashExpenses)}</div><div class="kpi-sub">${st.visaExpenses > 0 ? `💳 مصروف فيزا: ${money(st.visaExpenses)} • ` : ""}عهدة بداية: ${money(comb.baseOpening)}</div></div>
     <div class="card kpi-card"><div class="kpi-label">${comb.isCombined ? "المتوقع بالدرج (الشيفتين)" : "المتوقع بالدرج الآن"}</div><div class="kpi-value" style="color:var(--accent);">${money(comb.expectedDrawer)}</div><div class="kpi-sub">${comb.isCombined ? "عهدة الصبح + كاش الشيفتين − مصروف كاش" : "عهدة + كاش − مصروف كاش"}</div></div>
@@ -3634,6 +3644,80 @@ document.getElementById("btnAddExpense").addEventListener("click", () => {
   saveState(); renderShifts();
   toast(expSrc === "mix" ? "تم تسجيل المصروف مقسم (كاش + فيزا) ✅" : (expSrc === "visa" ? "تم تسجيل المصروف من الفيزا 💳" : "تم تسجيل المصروف من الدرج 💵"), "ok");
 });
+
+
+function openVisaToCashModal() {
+  const shift = getCurrentShift();
+  if (!shift) return toast("يجب فتح شفت أولاً", "err");
+  const list = (shift.transfers || []).filter(t => t && t.from === "visa" && t.to === "cash");
+  const tot = list.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+  const rowsHtml = list.length ? list.map((t, i) => `
+    <tr>
+      <td>${fmtTime(t.at)}</td>
+      <td>${esc(t.note || "-")}</td>
+      <td>${esc(t.by || "-")}</td>
+      <td style="font-weight:800;color:#0e7c7b;">${money(t.amount)}</td>
+      <td><button class="mini-btn danger del-vtc" data-id="${esc(String(t.id))}">حذف</button></td>
+    </tr>
+  `).join("") : `<tr><td colspan="5" style="text-align:center;color:var(--ink-3);">مفيش تحويلات مسجلة في الشفت الحالي</td></tr>`;
+
+  openModal("⇄ تحويل من الفيزا للكاش", `
+    <div style="font-size:12.5px;color:var(--ink-2);background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:9px 12px;margin-bottom:12px;">
+      بيزود <strong>المتوقع في الدرج (كاش)</strong> ويخصم من <strong>صافي الفيزا</strong> ويروح للشيت في عمود <strong>سحب فيزا</strong> (مش بيتحسب مبيعات ولا مصروف).
+    </div>
+    <div class="form-grid">
+      <div class="field">
+        <label>المبلغ المحوّل (ج.م)</label>
+        <input type="number" id="vtcAmount" min="1" step="0.5" placeholder="مثال: 500">
+      </div>
+      <div class="field">
+        <label>ملاحظة (اختياري)</label>
+        <input type="text" id="vtcNote" placeholder="مثال: سحب للدرج">
+      </div>
+    </div>
+    <div style="margin-top:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <strong style="font-size:12.5px;">تحويلات الشفت الحالي</strong>
+        <span style="font-size:12px;font-weight:800;color:#0e7c7b;">الإجمالي: ${money(tot)}</span>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table" style="min-width:0;">
+          <thead><tr><th>الوقت</th><th>ملاحظة</th><th>بواسطة</th><th>المبلغ</th><th></th></tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    </div>
+  `, `
+    <button class="btn btn-ghost" onclick="closeModal()">إغلاق</button>
+    <button class="btn btn-primary" id="confirmVtcBtn">⇄ حفظ التحويل</button>
+  `);
+
+  document.querySelectorAll(".del-vtc").forEach(b => {
+    b.addEventListener("click", () => {
+      shift.transfers = (shift.transfers || []).filter(t => String(t.id) !== b.dataset.id);
+      saveState(); renderShifts(); openVisaToCashModal(); toast("تم حذف التحويل", "ok");
+    });
+  });
+
+  document.getElementById("confirmVtcBtn").addEventListener("click", () => {
+    const amt = Number(document.getElementById("vtcAmount").value) || 0;
+    if (amt <= 0) return toast("أدخل مبلغ صحيح أكبر من 0", "err");
+    if (!Array.isArray(shift.transfers)) shift.transfers = [];
+    shift.transfers.push({
+      id: Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+      from: "visa",
+      to: "cash",
+      amount: Math.round(amt * 100) / 100,
+      note: document.getElementById("vtcNote").value.trim(),
+      at: new Date().toISOString(),
+      by: currentUser ? currentUser.name : ""
+    });
+    saveState(); renderShifts(); closeModal();
+    toast(`تم تحويل ${money(amt)} من الفيزا للكاش ⇄`, "ok");
+  });
+}
+const _vtcToolbarBtn = document.getElementById("btnVisaToCash");
+if (_vtcToolbarBtn) _vtcToolbarBtn.addEventListener("click", openVisaToCashModal);
 
 /* REPORTS VIEW */
 function getFilteredReportOrders() {
@@ -4857,7 +4941,7 @@ function pushShiftToAccountingSheet(shift) {
     const exps = shift.expenses || [];
     const electricity = exps.filter(e => e.category === "كهربا").reduce((s, e) => s + (Number(e.amount) || 0), 0);
     const petty = exps.filter(e => e.category === "نثريات").reduce((s, e) => s + (Number(e.amount) || 0), 0);
-    const visaWithdraw = exps.reduce((s, e) => s + expVisaPart(e), 0);
+    const visaWithdraw = exps.reduce((s, e) => s + expVisaPart(e), 0) + (st.visaToCash || 0);
     const advOf = (names) => exps.filter(e => e.category === "سلفة" && names.some(n => String(e.note || "").toLowerCase().includes(n))).reduce((s, e) => s + (Number(e.amount) || 0), 0);
     const dt = new Date(shift.openedAt || Date.now());
     const dateStr = dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
