@@ -3489,6 +3489,7 @@ document.getElementById("btnCloseShift").addEventListener("click", () => {
     shift.closedAt = new Date().toISOString();
     shift.status = "closed";
     saveState(); renderTopbar(); renderShifts(); closeModal();
+    if (typeof pushShiftToAccountingSheet === "function") pushShiftToAccountingSheet(shift);
     if (canSeeExpected) {
       showReceiptPreview(buildZReportHtml(shift));
       toast("تم تقفيل الشفت بنجاح", "ok");
@@ -4752,6 +4753,47 @@ if (btnViewFb) {
 
 /* === PC ATTENDANCE (No GPS Needed + Synced with Mobile) === */
 const DEFAULT_ATT_SHEET_URL_PC = "https://script.google.com/macros/s/AKfycbxdjJWlgAdRkUrt05XIJgIseVea-AV6RD0gDpdxstG-7cZ7t13dbGyohJqUDxgkcU_L/exec";
+
+const DEFAULT_ACC_SHEET_URL = "https://script.google.com/macros/s/AKfycbwDAnDNfeqi7co1pVYJJyw-80LsbdhzZcJ5k_9bO8Eq_YadeCrGtWqYjc2NyeTzRYbC/exec";
+function pushShiftToAccountingSheet(shift) {
+  try {
+    if (!shift) return;
+    const url = (state.settings && state.settings.accountingSheetUrl) || DEFAULT_ACC_SHEET_URL;
+    if (!url) return;
+    const st = calcShiftStats(shift);
+    const exps = shift.expenses || [];
+    const electricity = exps.filter(e => e.category === "كهربا").reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const petty = exps.filter(e => e.category === "نثريات").reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const visaWithdraw = exps.reduce((s, e) => s + expVisaPart(e), 0);
+    const advOf = (names) => exps.filter(e => e.category === "سلفة" && names.some(n => String(e.note || "").toLowerCase().includes(n))).reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const dt = new Date(shift.openedAt || Date.now());
+    const dateStr = dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
+    const payload = {
+      date: dateStr,
+      shiftType: shift.type,
+      cashSales: Math.round(st.cashSales * 100) / 100,
+      visaSales: Math.round(st.visaSales * 100) / 100,
+      expensesTotal: Math.round(st.expensesTotal * 100) / 100,
+      electricity: Math.round(electricity * 100) / 100,
+      petty: Math.round(petty * 100) / 100,
+      visaWithdraw: Math.round(visaWithdraw * 100) / 100,
+      advFares: Math.round(advOf(["فارس", "fares"]) * 100) / 100,
+      advShemy: Math.round(advOf(["شيمي", "shemy"]) * 100) / 100,
+      advYoussef: Math.round(advOf(["يوسف", "جو", "joo", "youssef"]) * 100) / 100
+    };
+    fetch(url, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload)
+    }).then(() => {
+      toast("تم ترحيل الشفت لشيت الحسابات ✓", "ok");
+    }).catch(() => {
+      toast("تعذر ترحيل الشفت لشيت الحسابات", "err");
+    });
+  } catch (err) {}
+}
+
 function pushAttendToSheetPC(rec, showFeedback) {
   try {
     const url = (state.attendanceConfig && state.attendanceConfig.sheetWebhookUrl) || DEFAULT_ATT_SHEET_URL_PC;

@@ -2137,6 +2137,7 @@ document.getElementById("mCloudSaveBtn").addEventListener("click", ()=>{
 
 /* === GPS ATTENDANCE (50m Geofence + Demo Mode) === */
 const DEFAULT_ATT_SHEET_URL = "https://script.google.com/macros/s/AKfycbxdjJWlgAdRkUrt05XIJgIseVea-AV6RD0gDpdxstG-7cZ7t13dbGyohJqUDxgkcU_L/exec";
+const DEFAULT_ACC_SHEET_URL = "https://script.google.com/macros/s/AKfycbwDAnDNfeqi7co1pVYJJyw-80LsbdhzZcJ5k_9bO8Eq_YadeCrGtWqYjc2NyeTzRYbC/exec";
 function pushAttendToSheet(rec, showFeedback) {
   try {
     const url = (state.attendanceConfig && state.attendanceConfig.sheetWebhookUrl) || DEFAULT_ATT_SHEET_URL;
