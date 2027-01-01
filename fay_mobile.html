@@ -1312,6 +1312,9 @@ document.getElementById("mBtnPay").addEventListener("click", ()=>{
     b.className="btn btn-primary pm";
   }));
   document.getElementById("confirmMobPay").addEventListener("click", ()=>{
+    if (sh.type === "صباحي" && !state.orders.some(o => o.shiftId === sh.id)) {
+      state.nextOrderNo = 1;
+    }
     const rec = {
       orderNo: state.nextOrderNo++, shiftId: sh.id, tableId: activeTableId, tableName: tblName(activeTableId),
       items: JSON.parse(JSON.stringify(ord.items)), total: tot.total, paymentMethod: method,
@@ -1448,6 +1451,23 @@ function ensureCapLiveV1() {
   state._capLiveV1 = true;
 }
 
+function expCashPartMob(e) {
+  if (!e) return 0;
+  if (typeof e.cashAmt === "number" && !isNaN(e.cashAmt)) return e.cashAmt;
+  return (e.source === "visa") ? 0 : (Number(e.amount) || 0);
+}
+function expVisaPartMob(e) {
+  if (!e) return 0;
+  if (typeof e.visaAmt === "number" && !isNaN(e.visaAmt)) return e.visaAmt;
+  return (e.source === "visa") ? (Number(e.amount) || 0) : 0;
+}
+function fmtExpSrcBadgeMob(e) {
+  if (e && e.source === "mix") {
+    return `<span style="font-size:10px;font-weight:700;color:var(--accent);background:var(--accent-soft);padding:1px 6px;border-radius:6px;">💵+💳 كاش ${money(expCashPartMob(e))} • فيزا ${money(expVisaPartMob(e))}</span>`;
+  }
+  if (e && e.source === "visa") return `<span style="font-size:10px;font-weight:700;color:var(--accent);background:var(--accent-soft);padding:1px 6px;border-radius:6px;">💳 فيزا</span>`;
+  return `<span style="font-size:10px;font-weight:700;color:var(--green);background:rgba(16,185,129,.12);padding:1px 6px;border-radius:6px;">💵 كاش</span>`;
+}
 function findMatchingMorningShiftMob(eveningShift) {
   if (!eveningShift) return null;
   const evDate = eveningShift.openedAt ? new Date(eveningShift.openedAt).toLocaleDateString("en-GB") : "";
@@ -1468,6 +1488,19 @@ function renderLive() {
   const openCnt = openKeys.length;
   const onFloor = openKeys.reduce((s,k)=>s+calcOrd(state.activeOrders[k]).total, 0);
   const collected = cash + visa;
+  const shExps = (sh && sh.expenses) ? sh.expenses : [];
+  const shCashExp = shExps.reduce((s, e) => s + expCashPartMob(e), 0);
+  const shVisaExp = shExps.reduce((s, e) => s + expVisaPartMob(e), 0);
+  const mShLive = (sh && sh.type === "مسائي") ? findMatchingMorningShiftMob(sh) : null;
+  const mOrdLive = mShLive ? state.orders.filter(o => o.shiftId === mShLive.id && o.status === "paid") : [];
+  const mCashLive = mOrdLive.reduce((s, o) => s + (Number(o.cashAmt) || 0), 0);
+  const mCashExpLive = (mShLive && mShLive.expenses) ? mShLive.expenses.reduce((s, e) => s + expCashPartMob(e), 0) : 0;
+  const isCombLive = Boolean(mShLive);
+  const dispCash = isCombLive ? (mCashLive + cash) : cash;
+  const dispCashExp = isCombLive ? (mCashExpLive + shCashExp) : shCashExp;
+  const baseOpenLive = Number(isCombLive ? mShLive.openingCash : (sh ? sh.openingCash : 0)) || 0;
+  const expDrawerLive = baseOpenLive + dispCash - dispCashExp;
+  const netVisaLive = visa - shVisaExp;
   const canRep = hasPerm("view_reports") || hasPerm("view_live");
   document.getElementById("mLiveKpis").innerHTML = canRep ? `
     <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid var(--border);">
@@ -1487,12 +1520,24 @@ function renderLive() {
         <div style="font-size:16px;font-weight:900;color:#d99a1e;margin-top:2px;">${money(onFloor)}</div>
       </div>
       <div style="background:var(--surface-2);border-radius:10px;padding:8px 10px;">
-        <div style="font-size:11px;color:var(--ink-2);">كاش</div>
-        <div style="font-size:16px;font-weight:900;margin-top:2px;">${money(cash)}</div>
+        <div style="font-size:11px;color:var(--ink-2);">${isCombLive ? "كاش الشيفتين (الدرج)" : "كاش"}</div>
+        <div style="font-size:16px;font-weight:900;margin-top:2px;">${money(dispCash)}</div>
+        <div style="font-size:10px;color:var(--ink-3);margin-top:2px;">المتوقع بالدرج: ${money(expDrawerLive)}</div>
       </div>
       <div style="background:var(--surface-2);border-radius:10px;padding:8px 10px;">
         <div style="font-size:11px;color:var(--ink-2);">فيزا</div>
         <div style="font-size:16px;font-weight:900;margin-top:2px;">${money(visa)}</div>
+        ${shVisaExp > 0 ? `<div style="font-size:10px;color:var(--red);margin-top:2px;">صافي: ${money(netVisaLive)}</div>` : ""}
+      </div>
+      <div style="background:var(--surface-2);border-radius:10px;padding:8px 10px;">
+        <div style="font-size:11px;color:var(--ink-2);">${isCombLive ? "مصروفات الكاش (الشيفتين)" : "مصروفات الدرج (كاش)"}</div>
+        <div style="font-size:16px;font-weight:900;color:var(--red);margin-top:2px;">${money(dispCashExp)}</div>
+        <div style="font-size:10px;color:var(--ink-3);margin-top:2px;">عهدة بداية: ${money(baseOpenLive)}</div>
+      </div>
+      <div style="background:var(--surface-2);border-radius:10px;padding:8px 10px;">
+        <div style="font-size:11px;color:var(--ink-2);">مصروفات الفيزا (سحب)</div>
+        <div style="font-size:16px;font-weight:900;color:${shVisaExp > 0 ? 'var(--red)' : 'var(--ink)'};margin-top:2px;">${money(shVisaExp)}</div>
+        <div style="font-size:10px;color:var(--ink-3);margin-top:2px;">إجمالي مصروف الشفت: ${money(shCashExp + shVisaExp)}</div>
       </div>
     </div>
   ` : `<div style="text-align:center;padding:8px;font-weight:700;color:var(--ink-2);">جرد أعمى للدرج</div>`;
@@ -1564,11 +1609,50 @@ function renderLive() {
     }
   }
   const isOwnerLive = Boolean(currentUser && (currentUser.role === "owner" || currentUser.role === "manager"));
+  const canManageSh = hasPerm("manage_shift");
   document.getElementById("mShiftBox").innerHTML = sh
     ? `<div style="font-weight:800;color:var(--ink);margin-bottom:4px;">${esc(fmtShiftLabel(sh))}</div>
-       <div style="font-size:12px;">بداية: <span dir="ltr" style="display:inline-block;">${fmtTime(sh.openedAt)}</span> • فتحه: <strong>${esc(sh.openedBy || "-")}</strong></div>` +
+       <div style="font-size:12px;">بداية: <span dir="ltr" style="display:inline-block;">${fmtTime(sh.openedAt)}</span> • فتحه: <strong>${esc(sh.openedBy || "-")}</strong> • عهدة: <strong>${money(sh.openingCash || 0)}</strong></div>` +
       (isOwnerLive ? `<button class="btn btn-ghost" id="mToggleCurShiftBtn" style="margin-top:8px;padding:7px 12px;font-size:12px;border:1px solid var(--border);width:auto;">🔄 تغيير إلى ${sh.type === "صباحي" ? "الشفت الثاني (مسائي)" : "الشفت الأول (صباحي)"}</button>` : "")
-    : "لا يوجد شفت مفتوح";
+    : `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+         <span>لا يوجد شفت مفتوح</span>
+         ${canManageSh ? `<button class="btn btn-green" id="mOpenShiftBtn" style="padding:8px 14px;font-size:12.5px;width:auto;">▶️ فتح شفت جديد</button>` : ""}
+       </div>`;
+  const mOpenShBtn = document.getElementById("mOpenShiftBtn");
+  if (mOpenShBtn) mOpenShBtn.addEventListener("click", () => {
+    if (!hasPerm("manage_shift")) return toast("غير مسموح بفتح الشفت", true);
+    const autoType = getNextAutoShiftType();
+    const autoDate = fmtReceiptDate(new Date().toISOString());
+    openSheet("فتح شفت جديد", `
+      <div style="display:grid;gap:10px;">
+        <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-weight:800;font-size:14px;">
+          يوم ${esc(autoDate)} — ${esc(fmtShiftOrd(autoType))}
+        </div>
+        <div>
+          <label style="font-size:12px;font-weight:700;">عهدة بداية الدرج (ج.م)</label>
+          <input id="mNewShiftCash" type="number" min="0" value="500" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:10px;margin-top:4px;">
+        </div>
+      </div>
+    `, `<button class="btn btn-ghost" onclick="closeSheet()">إلغاء</button><button class="btn btn-green" id="mConfirmOpenShift">▶️ فتح ${esc(fmtShiftOrd(autoType))}</button>`);
+    document.getElementById("mConfirmOpenShift").addEventListener("click", () => {
+      if (autoType === "صباحي") {
+        state.nextOrderNo = 1;
+      }
+      state.shifts.push({
+        id: state.nextShiftNo++,
+        type: autoType,
+        openedBy: currentUser.name,
+        openedAt: new Date().toISOString(),
+        closedAt: null,
+        openingCash: Math.max(0, Number(document.getElementById("mNewShiftCash").value) || 0),
+        countedCash: null,
+        expenses: [],
+        status: "open"
+      });
+      saveState(); closeSheet(); renderLive();
+      toast(`تم فتح ${fmtShiftOrd(autoType)} بنجاح ✅`);
+    });
+  });
   const mTogCur = document.getElementById("mToggleCurShiftBtn");
   if (mTogCur) mTogCur.addEventListener("click", () => {
     if (!currentUser || (currentUser.role !== "owner" && currentUser.role !== "manager") || !sh) return;
@@ -1691,7 +1775,7 @@ function renderLive() {
   if (expEl) {
     expEl.innerHTML = exps.length ? exps.map(e => `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);">
       <div>
-        <div><strong>${esc(e.category)}</strong>${e.note ? " — " + esc(e.note) : ""}</div>
+        <div><strong>${esc(e.category)}</strong> ${fmtExpSrcBadgeMob(e)}${e.note ? " — " + esc(e.note) : ""}</div>
         <div style="font-size:11px;color:var(--ink-3);">${fmtTime(e.at)} • بواسطة: <strong style="color:var(--accent);">${esc(e.by || "-")}</strong></div>
       </div>
       <strong style="color:var(--red);">${money(e.amount)}</strong>
@@ -1725,10 +1809,29 @@ document.getElementById("mBtnAddExp").addEventListener("click", () => {
         <label style="font-size:12px;font-weight:700;">النوع</label>
         <select id="mExpCat" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:10px;margin-top:4px;">
           <option value="بضاعة">بضاعة وخامات</option>
+          <option value="كهربا">كهرباء</option>
           <option value="سلفة">سلفة موظف</option>
-          <option value="مصروف يومي">مصروف يومي</option>
-          <option value="أخرى">أخرى</option>
+          <option value="يوميات">يوميات</option>
+          <option value="نثريات">نثريات / أخرى</option>
         </select>
+      </div>
+      <div>
+        <label style="font-size:12px;font-weight:700;">مصدر الدفع</label>
+        <select id="mExpSource" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:10px;margin-top:4px;">
+          <option value="cash">💵 كاش (من الدرج)</option>
+          <option value="visa">💳 فيزا (سحب فيزا)</option>
+          <option value="mix">💵+💳 مقسم (كاش + فيزا)</option>
+        </select>
+      </div>
+      <div id="mExpMixRow" style="display:none;grid-template-columns:1fr 1fr;gap:8px;">
+        <div>
+          <label style="font-size:11.5px;font-weight:700;">المدفوع كاش</label>
+          <input id="mExpCashPart" type="number" min="0" step="0.5" placeholder="0" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:10px;margin-top:4px;">
+        </div>
+        <div>
+          <label style="font-size:11.5px;font-weight:700;">المدفوع فيزا</label>
+          <input id="mExpVisaPart" type="number" min="0" step="0.5" placeholder="0" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:10px;margin-top:4px;">
+        </div>
       </div>
       <div>
         <label style="font-size:12px;font-weight:700;">المبلغ (ج.م)</label>
@@ -1741,14 +1844,50 @@ document.getElementById("mBtnAddExp").addEventListener("click", () => {
       <div style="font-size:11.5px;color:var(--ink-2);">سيتم التسجيل باسم: <strong style="color:var(--accent);">${esc(currentUser.name)}</strong></div>
     </div>
   `, `<button class="btn btn-ghost" onclick="closeSheet()">إلغاء</button><button class="btn btn-primary" id="mExpSaveBtn">حفظ المصروف</button>`);
+  const mSrcEl = document.getElementById("mExpSource");
+  const mMixEl = document.getElementById("mExpMixRow");
+  const mAmtEl = document.getElementById("mExpAmt");
+  const mCEl = document.getElementById("mExpCashPart");
+  const mVEl = document.getElementById("mExpVisaPart");
+  mSrcEl.addEventListener("change", () => {
+    const isMix = mSrcEl.value === "mix";
+    mMixEl.style.display = isMix ? "grid" : "none";
+    if (isMix) {
+      const a = Number(mAmtEl.value) || 0;
+      if (a > 0 && !(Number(mCEl.value) || Number(mVEl.value))) { mCEl.value = a; mVEl.value = 0; }
+    }
+  });
+  mCEl.addEventListener("input", () => {
+    const a = Number(mAmtEl.value) || 0;
+    const c = Math.max(0, Number(mCEl.value) || 0);
+    if (a > 0) mVEl.value = Math.max(0, Math.round((a - c) * 100) / 100);
+  });
+  mVEl.addEventListener("input", () => {
+    const a = Number(mAmtEl.value) || 0;
+    const v = Math.max(0, Number(mVEl.value) || 0);
+    if (a > 0) mCEl.value = Math.max(0, Math.round((a - v) * 100) / 100);
+  });
   document.getElementById("mExpSaveBtn").addEventListener("click", () => {
-    const amt = Number(document.getElementById("mExpAmt").value) || 0;
+    const amt = Number(mAmtEl.value) || 0;
     if (amt <= 0) return toast("أدخل مبلغ صحيح", true);
     if (!sh.expenses) sh.expenses = [];
+    const mSrc = mSrcEl.value || "cash";
+    let cashAmt = mSrc === "visa" ? 0 : amt;
+    let visaAmt = mSrc === "visa" ? amt : 0;
+    if (mSrc === "mix") {
+      cashAmt = Math.max(0, Number(mCEl.value) || 0);
+      visaAmt = Math.max(0, Number(mVEl.value) || 0);
+      if (Math.abs((cashAmt + visaAmt) - amt) > 0.5) {
+        return toast("مجموع الكاش والفيزا لازم يساوي مبلغ المصروف", true);
+      }
+    }
     sh.expenses.push({
       at: new Date().toISOString(),
       category: document.getElementById("mExpCat").value,
+      source: mSrc,
       amount: amt,
+      cashAmt,
+      visaAmt,
       note: document.getElementById("mExpNote").value.trim(),
       by: currentUser.name
     });
@@ -1960,11 +2099,34 @@ function pushAttendToSheet(rec, showFeedback) {
   try {
     const url = (state.attendanceConfig && state.attendanceConfig.sheetWebhookUrl) || DEFAULT_ATT_SHEET_URL;
     if (!url) return;
+    const payload = Object.assign({}, rec);
+    if (payload.type === "out" && !payload.action) {
+      let shiftIso = payload.inAt || null;
+      if (!shiftIso && Array.isArray(state.attendance) && payload.user) {
+        const prevIn = state.attendance.slice().reverse().find(r => r && r.user === payload.user && r.type === "in" && (!payload.ts || (r.ts && r.ts < payload.ts)));
+        if (prevIn && prevIn.ts) shiftIso = prevIn.ts;
+      }
+      if (!shiftIso && payload.ts) {
+        const dt = new Date(payload.ts);
+        if (!isNaN(dt) && dt.getHours() < 6) dt.setDate(dt.getDate() - 1);
+        if (!isNaN(dt)) shiftIso = dt.toISOString();
+      }
+      if (shiftIso) {
+        const sd = new Date(shiftIso);
+        if (!isNaN(sd)) {
+          const y = sd.getFullYear(), mo = String(sd.getMonth()+1).padStart(2,"0"), da = String(sd.getDate()).padStart(2,"0");
+          payload.date = `${y}-${mo}-${da}`;
+          payload.shiftDate = payload.date;
+          payload.day = ["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"][sd.getDay()];
+          payload.tabName = `${y}-${mo}`;
+        }
+      }
+    }
     fetch(url, {
       method: "POST",
       mode: "no-cors",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify(rec)
+      body: JSON.stringify(payload)
     }).then(() => {
       if (showFeedback) toast("تم إرسال سطر التجربة لـ Google Sheet ✓");
     }).catch(() => {

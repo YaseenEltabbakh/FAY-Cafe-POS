@@ -920,12 +920,30 @@ table.data-table tr:hover td { background: #f0f7f7; }
               <label>المبلغ (ج.م)</label>
               <input type="number" id="expAmount" min="0" step="0.5" placeholder="مثال: 150">
             </div>
-            <div class="field" style="grid-column:1/-1;">
+            <div class="field">
+              <label>مصدر الدفع</label>
+              <select id="expSource">
+                <option value="cash">💵 كاش (من الدرج)</option>
+                <option value="visa">💳 فيزا (سحب فيزا)</option>
+                <option value="mix">💵+💳 مقسم (كاش + فيزا)</option>
+              </select>
+            </div>
+            <div id="expMixRow" style="display:none;grid-column:1/-1;grid-template-columns:1fr 1fr;gap:10px;">
+              <div class="field">
+                <label>المدفوع كاش (ج.م)</label>
+                <input type="number" id="expCashPart" min="0" step="0.5" placeholder="0">
+              </div>
+              <div class="field">
+                <label>المدفوع فيزا (ج.م)</label>
+                <input type="number" id="expVisaPart" min="0" step="0.5" placeholder="0">
+              </div>
+            </div>
+            <div class="field">
               <label>البيان / ملاحظة</label>
-              <input type="text" id="expNote" placeholder="مثال: لبن + ثلج / سلفة يوسف">
+              <input type="text" id="expNote" placeholder="مثال: لبن + ثلج / كهربا من الفيزا">
             </div>
           </div>
-          <button class="btn btn-dark btn-block" style="margin-top:10px;" id="btnAddExpense">➕ إضافة المصروف للدرج</button>
+          <button class="btn btn-dark btn-block" style="margin-top:10px;" id="btnAddExpense">➕ تسجيل المصروف</button>
         </div>
 
         <div class="card panel">
@@ -2536,6 +2554,9 @@ function openCheckoutModal(customItems, isPartialSplit) {
       }
     }
 
+    if (shift.type === "صباحي" && !state.orders.some(o => o.shiftId === shift.id)) {
+      state.nextOrderNo = 1;
+    }
     const orderRecord = {
       orderNo: state.nextOrderNo++,
       shiftId: shift.id,
@@ -2763,16 +2784,17 @@ function buildZReportHtml(shift) {
     <div class="r-z-row"><span>نهائي المبيعات</span><span class="val">${grossSales.toFixed(2)}</span></div>
     <div class="r-z-row"><span>نهائي قيمة الخصومات</span><span class="val">${discTotal.toFixed(2)}</span></div>
     <div class="r-z-row"><span>إجمالي قيمة الأوردرات المحذوفة</span><span class="val">${voidTotal.toFixed(2)}</span></div>
-    ${st.expensesTotal > 0 ? `<div class="r-z-row"><span>مصروفات الدرج</span><span class="val">-${st.expensesTotal.toFixed(2)}</span></div>` : ""}
+    ${st.cashExpenses > 0 ? `<div class="r-z-row"><span>مصروفات الدرج (كاش)</span><span class="val">-${st.cashExpenses.toFixed(2)}</span></div>` : ""}
+    ${st.visaExpenses > 0 ? `<div class="r-z-row"><span>مصروفات من الفيزا</span><span class="val">-${st.visaExpenses.toFixed(2)}</span></div>` : ""}
     ${(shift.expenses && shift.expenses.length) ? `
       <div style="margin:4px 0;padding:4px 5px;border:1px dashed #666;font-size:10.5px;">
         <div style="font-weight:800;margin-bottom:2px;">تفاصيل المصروفات / السلف:</div>
-        ${shift.expenses.map(e => `<div class="r-z-row" style="border-bottom:1px dotted #ccc;"><span>${esc(e.category)}${e.note ? " - " + esc(e.note) : ""} <b>(${esc(e.by || "-")})</b></span><span class="val">${Number(e.amount).toFixed(2)}</span></div>`).join("")}
+        ${shift.expenses.map(e => `<div class="r-z-row" style="border-bottom:1px dotted #ccc;"><span>${esc(e.category)}${e.source === "mix" ? ` [كاش ${expCashPart(e).toFixed(0)} + فيزا ${expVisaPart(e).toFixed(0)}]` : (e.source === "visa" ? " [فيزا]" : " [كاش]")}${e.note ? " - " + esc(e.note) : ""} <b>(${esc(e.by || "-")})</b></span><span class="val">${Number(e.amount).toFixed(2)}</span></div>`).join("")}
       </div>
     ` : ""}
     ${shift.countedCash !== null && shift.countedCash !== undefined ? `
-      <div class="r-z-row"><span>الجرد الفعلي للدرج</span><span class="val">${Number(shift.countedCash).toFixed(2)}</span></div>
-      <div class="r-z-row"><span>العجز / الزيادة</span><span class="val">${(Number(shift.countedCash) - st.expectedCash).toFixed(2)}</span></div>
+      <div class="r-z-row"><span>${(shift.type === "مسائي" && typeof shift.expectedCashCombined === "number") ? "الجرد الفعلي (الشيفتين)" : "الجرد الفعلي للدرج"}</span><span class="val">${Number(shift.countedCash).toFixed(2)}</span></div>
+      <div class="r-z-row"><span>العجز / الزيادة</span><span class="val">${fmtDiffLabel(calcShiftDiff(shift, st))}</span></div>
     ` : ""}
 
     <div class="r-z-stars">************************************</div>
@@ -2816,7 +2838,10 @@ function findMatchingMorningShift(eveningShift) {
 
 function calcShiftDiff(sh, st) {
   if (!sh || sh.countedCash === null || sh.countedCash === undefined) return null;
-  return Number(sh.countedCash) - st.expectedCash;
+  const expVal = (sh.type === "مسائي" && typeof sh.expectedCashCombined === "number")
+    ? sh.expectedCashCombined
+    : st.expectedCash;
+  return Number(sh.countedCash) - expVal;
 }
 
 function fmtDiffLabel(val) {
@@ -2849,9 +2874,15 @@ function buildDailyCombinedZReportHtml(eveningShift) {
   const allTotal = allCash + allVisa;
   const allDisc = mDV.disc + eDV.disc;
   const allVoid = mDV.voidAmt + eDV.voidAmt;
-  const allExp = mSt.expensesTotal + eSt.expensesTotal;
+  const allCashExp = (mSt.cashExpenses || 0) + (eSt.cashExpenses || 0);
+  const allVisaExp = (mSt.visaExpenses || 0) + (eSt.visaExpenses || 0);
+  const allExp = allCashExp + allVisaExp;
+  const allNetVisa = allVisa - allVisaExp;
+  const allExpectedDrawer = (Number(morningShift ? morningShift.openingCash : eveningShift.openingCash) || 0) + allCash - allCashExp;
   const hasAnyDiff = (mDiff !== null || eDiff !== null);
-  const allDiff = hasAnyDiff ? ((mDiff || 0) + (eDiff || 0)) : null;
+  const allDiff = (typeof eveningShift.expectedCashCombined === "number" && eveningShift.countedCash !== null && eveningShift.countedCash !== undefined)
+    ? (Number(eveningShift.countedCash) - eveningShift.expectedCashCombined)
+    : (hasAnyDiff ? ((mDiff || 0) + (eDiff || 0)) : null);
 
   const repIso = eveningShift.closedAt || new Date().toISOString();
   const repDateStr = `${fmtReceiptDate(repIso)} ${fmtReceiptTime(repIso, false)}`;
@@ -2895,6 +2926,10 @@ function buildDailyCombinedZReportHtml(eveningShift) {
     <div class="r-z-final-row" style="font-size:14.5px;margin-top:2px;"><span>الإجمالي الكلي</span><span class="val">${allTotal.toFixed(2)}</span></div>
     <div class="r-z-final-row"><span>إجمالي الخصومات</span><span class="val">${allDisc.toFixed(2)}</span></div>
     <div class="r-z-final-row"><span>إجمالي الفويد</span><span class="val">${allVoid.toFixed(2)}</span></div>
+    <div class="r-z-final-row"><span>مصروفات الكاش (الدرج)</span><span class="val">${allCashExp.toFixed(2)}</span></div>
+    ${allVisaExp > 0 ? `<div class="r-z-final-row"><span>مصروفات الفيزا (سحب)</span><span class="val">${allVisaExp.toFixed(2)}</span></div>` : ""}
+    <div class="r-z-final-row"><span>صافي الفيزا</span><span class="val">${allNetVisa.toFixed(2)}</span></div>
+    <div class="r-z-final-row"><span>المتوقع بالدرج (الشيفتين)</span><span class="val">${allExpectedDrawer.toFixed(2)}</span></div>
     <div class="r-z-final-row"><span>إجمالي المصروف</span><span class="val">${allExp.toFixed(2)}</span></div>
     <div class="r-z-final-row"><span>العجز / الزيادة الكلي</span><span class="val">${fmtDiffLabel(allDiff)}</span></div>
     <div style="height:10mm;display:flex;align-items:flex-end;justify-content:center;font-size:8px;color:#000;">.</div>
@@ -3086,19 +3121,70 @@ function openTablePreviewModal(t, ord, totals, checkOut) {
 }
 
 /* SHIFTS VIEW */
+function expCashPart(e) {
+  if (!e) return 0;
+  if (typeof e.cashAmt === "number" && !isNaN(e.cashAmt)) return e.cashAmt;
+  return (e.source === "visa") ? 0 : (Number(e.amount) || 0);
+}
+function expVisaPart(e) {
+  if (!e) return 0;
+  if (typeof e.visaAmt === "number" && !isNaN(e.visaAmt)) return e.visaAmt;
+  return (e.source === "visa") ? (Number(e.amount) || 0) : 0;
+}
+function fmtExpSrcBadge(e) {
+  if (e && e.source === "mix") {
+    return `<span class="pill pill-teal" style="font-size:10px;">💵+💳 كاش ${money(expCashPart(e))} • فيزا ${money(expVisaPart(e))}</span>`;
+  }
+  if (e && e.source === "visa") return `<span class="pill pill-teal" style="font-size:10px;">💳 فيزا</span>`;
+  return `<span class="pill pill-green" style="font-size:10px;">💵 كاش</span>`;
+}
 function calcShiftStats(shift) {
-  if (!shift) return { ordersCount:0, cashSales:0, visaSales:0, totalSales:0, expensesTotal:0, expectedCash:0 };
+  if (!shift) return { ordersCount:0, cashSales:0, visaSales:0, totalSales:0, cashExpenses:0, visaExpenses:0, expensesTotal:0, netVisa:0, expectedCash:0 };
   const sOrders = state.orders.filter(o => o.shiftId === shift.id && o.status === "paid");
   const cashSales = sOrders.reduce((s, o) => s + (o.cashAmt || 0), 0);
   const visaSales = sOrders.reduce((s, o) => s + (o.visaAmt || 0), 0);
-  const expensesTotal = (shift.expenses || []).reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  const exps = shift.expenses || [];
+  const cashExpenses = exps.reduce((s, e) => s + expCashPart(e), 0);
+  const visaExpenses = exps.reduce((s, e) => s + expVisaPart(e), 0);
+  const expensesTotal = cashExpenses + visaExpenses;
   return {
     ordersCount: sOrders.length,
     cashSales,
     visaSales,
     totalSales: cashSales + visaSales,
+    cashExpenses,
+    visaExpenses,
     expensesTotal,
-    expectedCash: (Number(shift.openingCash) || 0) + cashSales - expensesTotal
+    netVisa: visaSales - visaExpenses,
+    expectedCash: (Number(shift.openingCash) || 0) + cashSales - cashExpenses
+  };
+}
+
+function getCombinedDrawerInfo(shift) {
+  const st = calcShiftStats(shift);
+  if (!shift || shift.type !== "مسائي") {
+    return { isCombined: false, morningShift: null, mSt: null, baseOpening: Number(shift ? shift.openingCash : 0) || 0, combCashSales: st.cashSales, combCashExp: st.cashExpenses, combVisaExp: st.visaExpenses, combVisaSales: st.visaSales, expectedDrawer: st.expectedCash };
+  }
+  const mSh = (typeof findMatchingMorningShift === "function") ? findMatchingMorningShift(shift) : null;
+  if (!mSh) {
+    return { isCombined: false, morningShift: null, mSt: null, baseOpening: Number(shift.openingCash) || 0, combCashSales: st.cashSales, combCashExp: st.cashExpenses, combVisaExp: st.visaExpenses, combVisaSales: st.visaSales, expectedDrawer: st.expectedCash };
+  }
+  const mSt = calcShiftStats(mSh);
+  const baseOpening = Number(mSh.openingCash) || 0;
+  const combCashSales = mSt.cashSales + st.cashSales;
+  const combCashExp = mSt.cashExpenses + st.cashExpenses;
+  const combVisaExp = mSt.visaExpenses + st.visaExpenses;
+  const combVisaSales = mSt.visaSales + st.visaSales;
+  return {
+    isCombined: true,
+    morningShift: mSh,
+    mSt,
+    baseOpening,
+    combCashSales,
+    combCashExp,
+    combVisaExp,
+    combVisaSales,
+    expectedDrawer: baseOpening + combCashSales - combCashExp
   };
 }
 
@@ -3155,15 +3241,16 @@ function renderShifts() {
   }
   const openTblKeys = Object.keys(state.activeOrders).filter(k => k !== "void_table" && state.activeOrders[k] && state.activeOrders[k].items.length > 0);
   const onFloorTotal = openTblKeys.reduce((s, k) => s + calcOrderTotals(state.activeOrders[k]).total, 0);
+  const comb = getCombinedDrawerInfo(shift);
   document.getElementById("shiftKpis").innerHTML = canSeeExpected ? `
     <div class="card kpi-card"><div class="kpi-label">حالة الشفت</div><div class="kpi-value" style="font-size:18px;color:${shift?'var(--green)':'var(--red)'}">${shift ? fmtShiftOrd(shift.type) : "مغلق"}</div><div class="kpi-sub">${shift ? `بداية ${fmtTime(shift.openedAt)} — ${esc(shift.openedBy)}` : "اضغط فتح شفت"}</div></div>
-    <div class="card kpi-card"><div class="kpi-label">المحصل (كاش + فيزا)</div><div class="kpi-value" style="color:var(--green);">${money(st.totalSales)}</div><div class="kpi-sub">كاش ${money(st.cashSales)} • فيزا ${money(st.visaSales)}</div></div>
-    <div class="card kpi-card"><div class="kpi-label">على الترابيزات (متحاسبش)</div><div class="kpi-value" style="color:#d99a1e;">${money(onFloorTotal)}</div><div class="kpi-sub">${openTblKeys.length} ترابيزة مفتوحة • الإجمالي مع المحصل ${money(st.totalSales + onFloorTotal)}</div></div>
-    <div class="card kpi-card"><div class="kpi-label">مصروفات الدرج</div><div class="kpi-value" style="color:var(--red);">${money(st.expensesTotal)}</div><div class="kpi-sub">عهدة بداية: ${shift ? money(shift.openingCash) : "0 ج"}</div></div>
-    <div class="card kpi-card"><div class="kpi-label">المتوقع بالدرج الآن</div><div class="kpi-value" style="color:var(--accent);">${money(st.expectedCash)}</div><div class="kpi-sub">عهدة + كاش − مصروف</div></div>
+    <div class="card kpi-card"><div class="kpi-label">${comb.isCombined ? "المحصل (كاش الشيفتين + فيزا)" : "المحصل (كاش + فيزا)"}</div><div class="kpi-value" style="color:var(--green);">${money(comb.isCombined ? (comb.combCashSales + st.visaSales) : st.totalSales)}</div><div class="kpi-sub">${comb.isCombined ? `كاش صباحي+مسائي ${money(comb.combCashSales)}` : `كاش ${money(st.cashSales)}`} • فيزا ${money(st.visaSales)}${st.visaExpenses > 0 ? ` (صافي ${money(st.netVisa)})` : ""}</div></div>
+    <div class="card kpi-card"><div class="kpi-label">على الترابيزات (متحاسبش)</div><div class="kpi-value" style="color:#d99a1e;">${money(onFloorTotal)}</div><div class="kpi-sub">${openTblKeys.length} ترابيزة مفتوحة • الإجمالي مع المحصل ${money((comb.isCombined ? (comb.combCashSales + st.visaSales) : st.totalSales) + onFloorTotal)}</div></div>
+    <div class="card kpi-card"><div class="kpi-label">مصروفات الدرج (كاش)</div><div class="kpi-value" style="color:var(--red);">${money(comb.isCombined ? comb.combCashExp : st.cashExpenses)}</div><div class="kpi-sub">${st.visaExpenses > 0 ? `💳 مصروف فيزا: ${money(st.visaExpenses)} • ` : ""}عهدة بداية: ${money(comb.baseOpening)}</div></div>
+    <div class="card kpi-card"><div class="kpi-label">${comb.isCombined ? "المتوقع بالدرج (الشيفتين)" : "المتوقع بالدرج الآن"}</div><div class="kpi-value" style="color:var(--accent);">${money(comb.expectedDrawer)}</div><div class="kpi-sub">${comb.isCombined ? "عهدة الصبح + كاش الشيفتين − مصروف كاش" : "عهدة + كاش − مصروف كاش"}</div></div>
   ` : `
     <div class="card kpi-card"><div class="kpi-label">حالة الشفت</div><div class="kpi-value" style="font-size:18px;color:${shift?'var(--green)':'var(--red)'}">${shift ? fmtShiftOrd(shift.type) : "مغلق"}</div><div class="kpi-sub">${shift ? `بداية ${fmtTime(shift.openedAt)} — ${esc(shift.openedBy)}` : "اضغط فتح شفت"}</div></div>
-    <div class="card kpi-card"><div class="kpi-label">مصروفات الدرج المسجلة</div><div class="kpi-value" style="color:var(--red);">${money(st.expensesTotal)}</div><div class="kpi-sub">عهدة بداية: ${shift ? money(shift.openingCash) : "0 ج"}</div></div>
+    <div class="card kpi-card"><div class="kpi-label">مصروفات الدرج المسجلة</div><div class="kpi-value" style="color:var(--red);">${money(comb.isCombined ? comb.combCashExp : st.cashExpenses)}</div><div class="kpi-sub">${st.visaExpenses > 0 ? `💳 مصروف فيزا: ${money(st.visaExpenses)} • ` : ""}عهدة بداية: ${money(comb.baseOpening)}</div></div>
     <div class="card kpi-card"><div class="kpi-label">وضع تقفيل الشفت</div><div class="kpi-value" style="font-size:16px;color:var(--accent);">جرد فعلي للدرج</div><div class="kpi-sub">عدّ الكاش وأدخله عند التقفيل</div></div>
   `;
 
@@ -3175,7 +3262,7 @@ function renderShifts() {
     expBody.innerHTML = shift.expenses.map((e, i) => `
       <tr>
         <td>${fmtTime(e.at)}</td>
-        <td><span class="pill pill-amber">${esc(e.category)}</span></td>
+        <td><span class="pill pill-amber">${esc(e.category)}</span> ${fmtExpSrcBadge(e)}</td>
         <td>${esc(e.note || "-")}</td>
         <td><span style="font-weight:700;color:var(--accent);">${esc(e.by || "-")}</span></td>
         <td style="font-weight:800;color:var(--red);">${money(e.amount)}</td>
@@ -3266,6 +3353,9 @@ document.getElementById("btnOpenShift").addEventListener("click", () => {
     <button class="btn btn-green" id="confirmOpenShiftBtn">▶️ فتح ${esc(fmtShiftOrd(autoType))}</button>
   `, "narrow");
   document.getElementById("confirmOpenShiftBtn").addEventListener("click", () => {
+    if (autoType === "صباحي") {
+      state.nextOrderNo = 1;
+    }
     state.shifts.push({
       id: state.nextShiftNo++,
       type: autoType,
@@ -3316,25 +3406,30 @@ document.getElementById("btnCloseShift").addEventListener("click", () => {
     }
   }
   const st = calcShiftStats(shift);
+  const comb = getCombinedDrawerInfo(shift);
   const canSeeExpected = hasPerm("view_reports");
   openModal(`تقفيل ${fmtShiftLabel(shift)}`, `
     ${canSeeExpected ? `
     <div style="background:var(--surface-2);padding:12px;border-radius:10px;margin-bottom:12px;">
-      <div class="sum-row"><span>مبيعات الكاش</span><strong>${money(st.cashSales)}</strong></div>
-      <div class="sum-row"><span>مبيعات الفيزا</span><strong>${money(st.visaSales)}</strong></div>
-      <div class="sum-row"><span>مصروفات الدرج</span><strong>-${money(st.expensesTotal)}</strong></div>
-      <div class="sum-row total"><span>المتوقع بالدرج</span><span>${money(st.expectedCash)}</span></div>
+      ${comb.isCombined ? `<div class="sum-row"><span>عهدة بداية اليوم (صباحي)</span><strong>${money(comb.baseOpening)}</strong></div>` : ""}
+      <div class="sum-row"><span>${comb.isCombined ? "كاش الشيفتين (صباحي + مسائي)" : "مبيعات الكاش"}</span><strong>${money(comb.combCashSales)}</strong></div>
+      <div class="sum-row"><span>مصروفات الدرج (كاش)${comb.isCombined ? " للشيفتين" : ""}</span><strong>-${money(comb.combCashExp)}</strong></div>
+      <div class="sum-row total"><span>${comb.isCombined ? "المتوقع بالدرج (الشيفتين)" : "المتوقع بالدرج"}</span><span>${money(comb.expectedDrawer)}</span></div>
+      <div style="height:6px;"></div>
+      <div class="sum-row"><span>مبيعات الفيزا (${shift.type})</span><strong>${money(st.visaSales)}</strong></div>
+      ${st.visaExpenses > 0 ? `<div class="sum-row"><span>💳 مصروفات من الفيزا</span><strong>-${money(st.visaExpenses)}</strong></div>
+      <div class="sum-row"><span>صافي الفيزا</span><strong>${money(st.netVisa)}</strong></div>` : ""}
     </div>` : `
     <div class="notice" style="margin-bottom:12px;">
-      عدّ الفلوس الموجودة في الدرج الآن وأدخل المبلغ الفعلي بالظبط لتقفيل الشفت.
+      ${comb.isCombined ? "عدّ الفلوس الموجودة في الدرج (فلوس الشيفتين صباحي + مسائي) وأدخل المبلغ الفعلي بالظبط لتقفيل الشفت." : "عدّ الفلوس الموجودة في الدرج الآن وأدخل المبلغ الفعلي بالظبط لتقفيل الشفت."}
     </div>`}
     <div class="field">
-      <label>المبلغ الفعلي الموجود في الدرج بعد الجرد (ج.م)</label>
-      <input type="number" id="closeCountedCash" value="${canSeeExpected ? st.expectedCash.toFixed(2) : ""}" placeholder="اكتب المبلغ الذي في الدرج" step="0.5">
+      <label>${comb.isCombined ? "المبلغ الفعلي في الدرج (فلوس الشيفتين صباحي + مسائي)" : "المبلغ الفعلي الموجود في الدرج بعد الجرد (ج.م)"}</label>
+      <input type="number" id="closeCountedCash" value="${canSeeExpected ? comb.expectedDrawer.toFixed(2) : ""}" placeholder="اكتب المبلغ الذي في الدرج" step="0.5">
     </div>
   `, `
     <button class="btn btn-ghost" onclick="closeModal()">إلغاء</button>
-    <button class="btn btn-red" id="confirmCloseShiftBtn">${canSeeExpected ? "⏹️ تقفيل وطباعة Z-Report" : "⏹️ تأكيد تقفيل الشفت"}</button>
+    <button class="btn btn-red" id="confirmCloseShiftBtn">${canSeeExpected ? (shift.type === "مسائي" ? "⏹️ تقفيل وطباعة (مسائي + تقفيلة اليوم)" : "⏹️ تقفيل وطباعة Z-Report") : "⏹️ تأكيد تقفيل الشفت"}</button>
   `, "narrow");
   document.getElementById("confirmCloseShiftBtn").addEventListener("click", () => {
     const rawVal = document.getElementById("closeCountedCash").value;
@@ -3342,6 +3437,7 @@ document.getElementById("btnCloseShift").addEventListener("click", () => {
       return toast("أدخل المبلغ الفعلي الموجود في الدرج", "err");
     }
     shift.countedCash = Number(rawVal);
+    if (comb.isCombined) shift.expectedCashCombined = comb.expectedDrawer;
     shift.closedAt = new Date().toISOString();
     shift.status = "closed";
     saveState(); renderTopbar(); renderShifts(); closeModal();
@@ -3355,22 +3451,70 @@ document.getElementById("btnCloseShift").addEventListener("click", () => {
   });
 });
 
+(function wireExpMix() {
+  const srcEl = document.getElementById("expSource");
+  const rowEl = document.getElementById("expMixRow");
+  const amtEl = document.getElementById("expAmount");
+  const cEl = document.getElementById("expCashPart");
+  const vEl = document.getElementById("expVisaPart");
+  if (!srcEl || !rowEl) return;
+  srcEl.addEventListener("change", () => {
+    const isMix = srcEl.value === "mix";
+    rowEl.style.display = isMix ? "grid" : "none";
+    if (isMix) {
+      const a = Number(amtEl.value) || 0;
+      if (a > 0 && !(Number(cEl.value) || Number(vEl.value))) {
+        cEl.value = a;
+        vEl.value = 0;
+      }
+    }
+  });
+  cEl.addEventListener("input", () => {
+    const a = Number(amtEl.value) || 0;
+    const c = Math.max(0, Number(cEl.value) || 0);
+    if (a > 0) vEl.value = Math.max(0, Math.round((a - c) * 100) / 100);
+  });
+  vEl.addEventListener("input", () => {
+    const a = Number(amtEl.value) || 0;
+    const v = Math.max(0, Number(vEl.value) || 0);
+    if (a > 0) cEl.value = Math.max(0, Math.round((a - v) * 100) / 100);
+  });
+})();
+
 document.getElementById("btnAddExpense").addEventListener("click", () => {
   if (!requirePerm("record_expense")) return;
   const shift = getCurrentShift();
   if (!shift) return toast("يجب فتح شفت أولاً لتسجيل مصروف", "err");
   const amt = Number(document.getElementById("expAmount").value) || 0;
   if (amt <= 0) return toast("أدخل مبلغ صحيح", "err");
+  const expSrc = document.getElementById("expSource").value || "cash";
+  let cashAmt = expSrc === "visa" ? 0 : amt;
+  let visaAmt = expSrc === "visa" ? amt : 0;
+  if (expSrc === "mix") {
+    cashAmt = Math.max(0, Number(document.getElementById("expCashPart").value) || 0);
+    visaAmt = Math.max(0, Number(document.getElementById("expVisaPart").value) || 0);
+    if (Math.abs((cashAmt + visaAmt) - amt) > 0.5) {
+      return toast("مجموع الكاش والفيزا لازم يساوي مبلغ المصروف", "err");
+    }
+  }
   shift.expenses.push({
     at: new Date().toISOString(),
     category: document.getElementById("expCategory").value,
+    source: expSrc,
     amount: amt,
+    cashAmt,
+    visaAmt,
     note: document.getElementById("expNote").value.trim(),
     by: currentUser.name
   });
   document.getElementById("expAmount").value = "";
   document.getElementById("expNote").value = "";
-  saveState(); renderShifts(); toast("تم تسجيل المصروف من الدرج", "ok");
+  document.getElementById("expSource").value = "cash";
+  document.getElementById("expCashPart").value = "";
+  document.getElementById("expVisaPart").value = "";
+  document.getElementById("expMixRow").style.display = "none";
+  saveState(); renderShifts();
+  toast(expSrc === "mix" ? "تم تسجيل المصروف مقسم (كاش + فيزا) ✅" : (expSrc === "visa" ? "تم تسجيل المصروف من الفيزا 💳" : "تم تسجيل المصروف من الدرج 💵"), "ok");
 });
 
 /* REPORTS VIEW */
@@ -4564,11 +4708,34 @@ function pushAttendToSheetPC(rec, showFeedback) {
   try {
     const url = (state.attendanceConfig && state.attendanceConfig.sheetWebhookUrl) || DEFAULT_ATT_SHEET_URL_PC;
     if (!url) return;
+    const payload = Object.assign({}, rec);
+    if (payload.type === "out" && !payload.action) {
+      let shiftIso = payload.inAt || null;
+      if (!shiftIso && Array.isArray(state.attendance) && payload.user) {
+        const prevIn = state.attendance.slice().reverse().find(r => r && r.user === payload.user && r.type === "in" && (!payload.ts || (r.ts && r.ts < payload.ts)));
+        if (prevIn && prevIn.ts) shiftIso = prevIn.ts;
+      }
+      if (!shiftIso && payload.ts) {
+        const dt = new Date(payload.ts);
+        if (!isNaN(dt) && dt.getHours() < 6) dt.setDate(dt.getDate() - 1);
+        if (!isNaN(dt)) shiftIso = dt.toISOString();
+      }
+      if (shiftIso) {
+        const sd = new Date(shiftIso);
+        if (!isNaN(sd)) {
+          const y = sd.getFullYear(), mo = String(sd.getMonth()+1).padStart(2,"0"), da = String(sd.getDate()).padStart(2,"0");
+          payload.date = `${y}-${mo}-${da}`;
+          payload.shiftDate = payload.date;
+          payload.day = ["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"][sd.getDay()];
+          payload.tabName = `${y}-${mo}`;
+        }
+      }
+    }
     fetch(url, {
       method: "POST",
       mode: "no-cors",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify(rec)
+      body: JSON.stringify(payload)
     }).then(() => {
       if (showFeedback) toast("تم إرسال سطر التجربة لـ Google Sheet ✓ — راجع تاب الشهر");
     }).catch(() => {
