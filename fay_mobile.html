@@ -824,7 +824,13 @@ function fmtDateTime(iso) { if (!iso) return "-"; const d = new Date(iso); retur
 function tblName(id) { if (!id) return "لم يتم اختيار ترابيزة"; const t = state.tables.find(x=>x.id===id); return t ? t.name : id; }
 function getShift() { return state.shifts.find(s=>s.status==="open") || null; }
 function fmtShiftOrd(type) {
+  if (type === "بعد نص الليل") return "شفت بعد نص الليل";
   return type === "مسائي" ? "الشفت الثاني (مسائي)" : "الشفت الأول (صباحي)";
+}
+function nextShiftTypeCycleMob(type) {
+  if (type === "صباحي") return "مسائي";
+  if (type === "مسائي") return "بعد نص الليل";
+  return "صباحي";
 }
 function fmtShiftLabel(shift) {
   if (!shift) return "لا يوجد شفت";
@@ -1613,7 +1619,7 @@ function renderLive() {
   document.getElementById("mShiftBox").innerHTML = sh
     ? `<div style="font-weight:800;color:var(--ink);margin-bottom:4px;">${esc(fmtShiftLabel(sh))}</div>
        <div style="font-size:12px;">بداية: <span dir="ltr" style="display:inline-block;">${fmtTime(sh.openedAt)}</span> • فتحه: <strong>${esc(sh.openedBy || "-")}</strong> • عهدة: <strong>${money(sh.openingCash || 0)}</strong></div>` +
-      (isOwnerLive ? `<button class="btn btn-ghost" id="mToggleCurShiftBtn" style="margin-top:8px;padding:7px 12px;font-size:12px;border:1px solid var(--border);width:auto;">🔄 تغيير إلى ${sh.type === "صباحي" ? "الشفت الثاني (مسائي)" : "الشفت الأول (صباحي)"}</button>` : "")
+      (isOwnerLive ? `<button class="btn btn-ghost" id="mToggleCurShiftBtn" style="margin-top:8px;padding:7px 12px;font-size:12px;border:1px solid var(--border);width:auto;">🔄 تغيير إلى ${fmtShiftOrd(currentUser.role === "owner" ? nextShiftTypeCycleMob(sh.type) : (sh.type === "صباحي" ? "مسائي" : "صباحي"))}</button>` : "")
     : `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
          <span>لا يوجد شفت مفتوح</span>
          ${canManageSh ? `<button class="btn btn-green" id="mOpenShiftBtn" style="padding:8px 14px;font-size:12.5px;width:auto;">▶️ فتح شفت جديد</button>` : ""}
@@ -1623,24 +1629,41 @@ function renderLive() {
     if (!hasPerm("manage_shift")) return toast("غير مسموح بفتح الشفت", true);
     const autoType = getNextAutoShiftType();
     const autoDate = fmtReceiptDate(new Date().toISOString());
+    const isOwnerMob = Boolean(currentUser && currentUser.role === "owner");
     openSheet("فتح شفت جديد", `
       <div style="display:grid;gap:10px;">
-        <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-weight:800;font-size:14px;">
-          يوم ${esc(autoDate)} — ${esc(fmtShiftOrd(autoType))}
-        </div>
+        ${isOwnerMob ? `
+          <div>
+            <label style="font-size:12px;font-weight:700;">نوع الشفت (بعد نص الليل للمالك فقط)</label>
+            <select id="mNewShiftTypeSel" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:10px;margin-top:4px;font-weight:800;">
+              <option value="${esc(autoType)}">يوم ${esc(autoDate)} — ${esc(fmtShiftOrd(autoType))} (تلقائي)</option>
+              <option value="بعد نص الليل">🌙 يوم ${esc(autoDate)} — شفت بعد نص الليل (للمالك فقط)</option>
+            </select>
+          </div>
+        ` : `
+          <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-weight:800;font-size:14px;">
+            يوم ${esc(autoDate)} — ${esc(fmtShiftOrd(autoType))}
+          </div>
+        `}
         <div>
           <label style="font-size:12px;font-weight:700;">عهدة بداية الدرج (ج.م)</label>
           <input id="mNewShiftCash" type="number" min="0" value="500" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:10px;margin-top:4px;">
         </div>
       </div>
     `, `<button class="btn btn-ghost" onclick="closeSheet()">إلغاء</button><button class="btn btn-green" id="mConfirmOpenShift">▶️ فتح ${esc(fmtShiftOrd(autoType))}</button>`);
+    const mStSel = document.getElementById("mNewShiftTypeSel");
+    if (mStSel) mStSel.addEventListener("change", () => {
+      const b = document.getElementById("mConfirmOpenShift");
+      if (b) b.textContent = `▶️ فتح ${fmtShiftOrd(mStSel.value)}`;
+    });
     document.getElementById("mConfirmOpenShift").addEventListener("click", () => {
-      if (autoType === "صباحي") {
+      const chosenType = (isOwnerMob && mStSel) ? mStSel.value : autoType;
+      if (chosenType === "صباحي") {
         state.nextOrderNo = 1;
       }
       state.shifts.push({
         id: state.nextShiftNo++,
-        type: autoType,
+        type: chosenType,
         openedBy: currentUser.name,
         openedAt: new Date().toISOString(),
         closedAt: null,
@@ -1650,13 +1673,13 @@ function renderLive() {
         status: "open"
       });
       saveState(); closeSheet(); renderLive();
-      toast(`تم فتح ${fmtShiftOrd(autoType)} بنجاح ✅`);
+      toast(`تم فتح ${fmtShiftOrd(chosenType)} بنجاح ✅`);
     });
   });
   const mTogCur = document.getElementById("mToggleCurShiftBtn");
   if (mTogCur) mTogCur.addEventListener("click", () => {
     if (!currentUser || (currentUser.role !== "owner" && currentUser.role !== "manager") || !sh) return;
-    sh.type = sh.type === "صباحي" ? "مسائي" : "صباحي";
+    sh.type = (currentUser.role === "owner") ? nextShiftTypeCycleMob(sh.type) : (sh.type === "صباحي" ? "مسائي" : "صباحي");
     saveState(); renderLive();
     toast(`تم تغيير الشفت إلى ${fmtShiftOrd(sh.type)} ✅`);
   });
@@ -1762,7 +1785,7 @@ function renderLive() {
         if (!currentUser || (currentUser.role !== "owner" && currentUser.role !== "manager")) return;
         const target = (state.shifts || []).find(x => x.id === Number(b.dataset.shId));
         if (!target) return;
-        target.type = target.type === "صباحي" ? "مسائي" : "صباحي";
+        target.type = (currentUser.role === "owner") ? nextShiftTypeCycleMob(target.type) : (target.type === "صباحي" ? "مسائي" : "صباحي");
         saveState(); renderLive();
         toast(`تم تحويل الشفت إلى ${fmtShiftOrd(target.type)} ✅`);
       }));

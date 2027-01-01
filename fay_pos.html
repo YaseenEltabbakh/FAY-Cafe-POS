@@ -1784,7 +1784,13 @@ function getNextAutoShiftType() {
   return last.type === "صباحي" ? "مسائي" : "صباحي";
 }
 function fmtShiftOrd(type) {
+  if (type === "بعد نص الليل") return "شفت بعد نص الليل";
   return type === "مسائي" ? "الشفت الثاني (مسائي)" : "الشفت الأول (صباحي)";
+}
+function nextShiftTypeCycle(type) {
+  if (type === "صباحي") return "مسائي";
+  if (type === "مسائي") return "بعد نص الليل";
+  return "صباحي";
 }
 function fmtShiftLabel(shift) {
   if (!shift) return "لا يوجد شفت";
@@ -3196,7 +3202,7 @@ function renderShifts() {
   if (togBtn) {
     const showTog = Boolean(shift && currentUser && currentUser.role === "owner");
     togBtn.style.display = showTog ? "" : "none";
-    if (showTog) togBtn.textContent = `🔄 تغيير إلى ${shift.type === "صباحي" ? "الشفت الثاني (مسائي)" : "الشفت الأول (صباحي)"}`;
+    if (showTog) togBtn.textContent = `🔄 تغيير إلى ${fmtShiftOrd(nextShiftTypeCycle(shift.type))}`;
   }
 
   const st = calcShiftStats(shift);
@@ -3335,13 +3341,21 @@ document.getElementById("btnOpenShift").addEventListener("click", () => {
   }
   const autoType = getNextAutoShiftType();
   const autoDate = fmtReceiptDate(new Date().toISOString());
+  const isOwnerOpen = Boolean(currentUser && currentUser.role === "owner");
   openModal("فتح شفت جديد", `
     <div class="form-grid">
       <div class="field">
-        <label>الشفت التلقائي</label>
-        <div style="padding:10px 12px;border-radius:10px;background:var(--surface-2);font-weight:800;font-size:14px;">
-          يوم ${esc(autoDate)} — ${esc(fmtShiftOrd(autoType))}
-        </div>
+        <label>${isOwnerOpen ? "نوع الشفت (اختيار بعد نص الليل للمالك فقط)" : "الشفت التلقائي"}</label>
+        ${isOwnerOpen ? `
+          <select id="newShiftTypeSel" style="font-weight:800;font-size:13.5px;">
+            <option value="${esc(autoType)}">يوم ${esc(autoDate)} — ${esc(fmtShiftOrd(autoType))} (تلقائي)</option>
+            <option value="بعد نص الليل">🌙 يوم ${esc(autoDate)} — شفت بعد نص الليل (للمالك فقط)</option>
+          </select>
+        ` : `
+          <div style="padding:10px 12px;border-radius:10px;background:var(--surface-2);font-weight:800;font-size:14px;">
+            يوم ${esc(autoDate)} — ${esc(fmtShiftOrd(autoType))}
+          </div>
+        `}
       </div>
       <div class="field">
         <label>عهدة بداية الدرج (ج.م)</label>
@@ -3352,13 +3366,19 @@ document.getElementById("btnOpenShift").addEventListener("click", () => {
     <button class="btn btn-ghost" onclick="closeModal()">إلغاء</button>
     <button class="btn btn-green" id="confirmOpenShiftBtn">▶️ فتح ${esc(fmtShiftOrd(autoType))}</button>
   `, "narrow");
+  const stSel = document.getElementById("newShiftTypeSel");
+  if (stSel) stSel.addEventListener("change", () => {
+    const b = document.getElementById("confirmOpenShiftBtn");
+    if (b) b.textContent = `▶️ فتح ${fmtShiftOrd(stSel.value)}`;
+  });
   document.getElementById("confirmOpenShiftBtn").addEventListener("click", () => {
-    if (autoType === "صباحي") {
+    const chosenType = (isOwnerOpen && stSel) ? stSel.value : autoType;
+    if (chosenType === "صباحي") {
       state.nextOrderNo = 1;
     }
     state.shifts.push({
       id: state.nextShiftNo++,
-      type: autoType,
+      type: chosenType,
       openedBy: currentUser.name,
       openedAt: new Date().toISOString(),
       closedAt: null,
@@ -3367,7 +3387,7 @@ document.getElementById("btnOpenShift").addEventListener("click", () => {
       expenses: [],
       status: "open"
     });
-    saveState(); renderTopbar(); renderShifts(); closeModal(); toast(`تم فتح ${fmtShiftOrd(autoType)} بنجاح ✅`, "ok");
+    saveState(); renderTopbar(); renderShifts(); closeModal(); toast(`تم فتح ${fmtShiftOrd(chosenType)} بنجاح ✅`, "ok");
   });
 });
 
@@ -3376,7 +3396,7 @@ document.getElementById("btnToggleShiftType").addEventListener("click", () => {
   if (!currentUser || currentUser.role !== "owner") return toast("متاح لصاحب المكان فقط", "err");
   const shift = getCurrentShift();
   if (!shift) return;
-  shift.type = shift.type === "صباحي" ? "مسائي" : "صباحي";
+  shift.type = nextShiftTypeCycle(shift.type);
   saveState(); renderTopbar(); renderShifts();
   toast(`تم تغيير الشفت الحالي إلى ${fmtShiftOrd(shift.type)} ✅`, "ok");
 });
