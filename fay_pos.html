@@ -912,6 +912,7 @@ table.data-table tr:hover td { background: #f0f7f7; }
           <button class="btn btn-primary" id="btnOpenShift">▶️ فتح شفت جديد</button>
           <button class="btn btn-ghost" id="btnToggleShiftType" style="border:1px solid var(--border);display:none;">🔄 تغيير نوع الشفت</button>
           <button class="btn btn-ghost" id="btnEditOpeningCash" style="border:1px solid var(--border);display:none;">✏️ تعديل العهدة</button>
+          <button class="btn btn-ghost" id="btnEditActiveShift" style="border:1px solid var(--accent);color:var(--accent);display:none;">✏️ تعديل الشفت</button>
           <button class="btn btn-red" id="btnCloseShift">⏹️ تقفيل الشفت الحالي</button>
         </div>
       </div>
@@ -3231,6 +3232,8 @@ function renderShifts() {
   const shift = getCurrentShift();
   document.getElementById("btnOpenShift").disabled = Boolean(shift) || !hasPerm("manage_shift");
   document.getElementById("btnCloseShift").disabled = !shift || !hasPerm("manage_shift");
+  const editActBtn = document.getElementById("btnEditActiveShift");
+  if (editActBtn) editActBtn.style.display = (shift && currentUser && currentUser.role === "owner") ? "inline-flex" : "none";
   const togBtn = document.getElementById("btnToggleShiftType");
   if (togBtn) {
     const showTog = Boolean(shift && currentUser && currentUser.role === "owner");
@@ -3342,10 +3345,16 @@ function renderShifts() {
         <td>${money(ss.visaSales)}</td>
         <td>${money(ss.expensesTotal)}</td>
         <td style="font-weight:800;color:${!canSeeExpected?'var(--ink-3)':(diff===null?'var(--ink-3)':(diff<0?'var(--red)':'var(--green)'))}">${!canSeeExpected?'🔒':(diff===null?'—':money(diff))}</td>
-        <td>${canSeeExpected ? `<div style="display:flex;gap:4px;flex-wrap:wrap;"><button class="btn btn-ghost btn-sm view-sh-orders-btn" data-id="${s.id}">📋 فواتير الشفت</button><button class="btn btn-ghost btn-sm print-z-btn" data-id="${s.id}">👁️ عرض Z-Report</button>${currentUser && currentUser.role === "owner" ? `<button class="btn btn-ghost btn-sm toggle-sh-type-btn" data-id="${s.id}" style="border:1px solid var(--border);">🔄 تبديل النوع</button><button class="btn btn-ghost btn-sm push-sh-sheet-btn" data-id="${s.id}" style="border:1px solid var(--accent);color:var(--accent);">📤 إرسال للشيت</button>` : ""}</div>` : `<span style="font-size:11.5px;color:var(--ink-3);">للإدارة فقط</span>`}</td>
+        <td>${canSeeExpected ? `<div style="display:flex;gap:4px;flex-wrap:wrap;"><button class="btn btn-ghost btn-sm view-sh-orders-btn" data-id="${s.id}">📋 فواتير الشفت</button><button class="btn btn-ghost btn-sm print-z-btn" data-id="${s.id}">👁️ عرض Z-Report</button>${currentUser && currentUser.role === "owner" ? `<button class="btn btn-ghost btn-sm toggle-sh-type-btn" data-id="${s.id}" style="border:1px solid var(--border);">🔄 تبديل النوع</button><button class="btn btn-ghost btn-sm edit-sh-full-btn" data-id="${s.id}" style="border:1px solid var(--border);">✏️ تعديل الشفت</button><button class="btn btn-ghost btn-sm push-sh-sheet-btn" data-id="${s.id}" style="border:1px solid var(--accent);color:var(--accent);">📤 إرسال للشيت</button>` : ""}</div>` : `<span style="font-size:11.5px;color:var(--ink-3);">للإدارة فقط</span>`}</td>
       </tr>
     `;
   }).join("");
+  hBody.querySelectorAll(".edit-sh-full-btn").forEach(b => {
+    b.addEventListener("click", () => {
+      const sh = state.shifts.find(x => x.id === Number(b.dataset.id));
+      if (sh) openEditShiftFullModal(sh);
+    });
+  });
   hBody.querySelectorAll(".push-sh-sheet-btn").forEach(b => {
     b.addEventListener("click", () => {
       const sh = state.shifts.find(x => x.id === Number(b.dataset.id));
@@ -4839,6 +4848,9 @@ function pushShiftToAccountingSheet(shift) {
       date: dateStr,
       shiftType: shift.type,
       openedBy: shift.openedBy || "",
+      openedAt: shift.openedAt || "",
+      openedHour: dt.getHours(),
+      openedMinute: dt.getMinutes(),
       cashSales: Math.round(st.cashSales * 100) / 100,
       visaSales: Math.round(st.visaSales * 100) / 100,
       expensesTotal: Math.round(st.expensesTotal * 100) / 100,
@@ -5523,6 +5535,156 @@ function startBillRequestsListener() {
     try { renderTables(); } catch (e) {}
   }, () => {});
 }
+
+
+function openEditShiftFullModal(shift) {
+  if (!shift || !currentUser || currentUser.role !== "owner") return;
+  const userNames = [...new Set([...(state.users || []).map(u => u.name), shift.openedBy].filter(Boolean))];
+  const cats = ["بضاعة", "كهربا", "نثريات", "سلفة", "يوميات", "أخرى"];
+  // Working copy of expenses
+  const expDraft = (shift.expenses || []).map(e => ({
+    at: e.at || new Date().toISOString(),
+    category: e.category || "بضاعة",
+    source: e.source || "cash",
+    amount: Number(e.amount) || 0,
+    cashAmt: expCashPart(e),
+    visaAmt: expVisaPart(e),
+    note: e.note || "",
+    by: e.by || currentUser.name
+  }));
+
+  function renderExpDraftRows() {
+    const wrap = document.getElementById("esfExpList");
+    if (!wrap) return;
+    if (!expDraft.length) {
+      wrap.innerHTML = `<div style="text-align:center;color:var(--ink-3);font-size:12px;padding:10px;">لا توجد مصروفات مسجلة في الشفت</div>`;
+      return;
+    }
+    wrap.innerHTML = expDraft.map((e, i) => `
+      <div style="display:grid;grid-template-columns:86px 96px 104px 1fr 34px;gap:6px;align-items:center;padding:6px;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;margin-bottom:6px;">
+        <input type="number" step="any" min="0" data-esf-i="${i}" data-esf-k="amount" value="${e.amount}" placeholder="المبلغ" style="padding:6px;border:1px solid var(--border);border-radius:6px;font-size:12.5px;font-weight:700;">
+        <select data-esf-i="${i}" data-esf-k="category" style="padding:6px;border:1px solid var(--border);border-radius:6px;font-size:12px;">
+          ${cats.map(c => `<option value="${esc(c)}" ${e.category===c?"selected":""}>${esc(c)}</option>`).join("")}
+        </select>
+        <select data-esf-i="${i}" data-esf-k="source" style="padding:6px;border:1px solid var(--border);border-radius:6px;font-size:12px;">
+          <option value="cash" ${e.source==="cash"?"selected":""}>💵 كاش</option>
+          <option value="visa" ${e.source==="visa"?"selected":""}>💳 فيزا</option>
+        </select>
+        <input type="text" data-esf-i="${i}" data-esf-k="note" value="${esc(e.note)}" placeholder="وصف / ملاحظة (مثلاً اسم السلفة)" style="padding:6px;border:1px solid var(--border);border-radius:6px;font-size:12px;">
+        <button type="button" data-esf-del="${i}" style="border:none;background:#fbeae8;color:#c0392b;border-radius:6px;padding:6px;cursor:pointer;font-weight:800;">✕</button>
+      </div>
+    `).join("");
+    wrap.querySelectorAll("[data-esf-k]").forEach(el => {
+      el.addEventListener("input", () => {
+        const idx = Number(el.dataset.esfI);
+        const k = el.dataset.esfK;
+        if (k === "amount") {
+          const val = Number(el.value) || 0;
+          expDraft[idx].amount = val;
+          if (expDraft[idx].source === "visa") { expDraft[idx].cashAmt = 0; expDraft[idx].visaAmt = val; }
+          else { expDraft[idx].cashAmt = val; expDraft[idx].visaAmt = 0; }
+        } else if (k === "source") {
+          expDraft[idx].source = el.value;
+          if (el.value === "visa") { expDraft[idx].cashAmt = 0; expDraft[idx].visaAmt = expDraft[idx].amount; }
+          else { expDraft[idx].cashAmt = expDraft[idx].amount; expDraft[idx].visaAmt = 0; }
+        } else {
+          expDraft[idx][k] = el.value;
+        }
+      });
+      el.addEventListener("change", () => el.dispatchEvent(new Event("input")));
+    });
+    wrap.querySelectorAll("[data-esf-del]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        expDraft.splice(Number(btn.dataset.esfDel), 1);
+        renderExpDraftRows();
+      });
+    });
+  }
+
+  openModal(`✏️ تعديل الشفت الكامل (${esc(fmtShiftLabel(shift))})`, `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+      <div class="field">
+        <label>نوع الشفت</label>
+        <select id="esfType">
+          <option value="صباحي" ${shift.type==="صباحي"?"selected":""}>صباحي</option>
+          <option value="مسائي" ${shift.type==="مسائي"?"selected":""}>مسائي</option>
+          <option value="بعد نص الليل" ${shift.type==="بعد نص الليل"?"selected":""}>بعد نص الليل</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>المسؤول عن الشفت</label>
+        <select id="esfOpenedBy">
+          ${userNames.map(n => `<option value="${esc(n)}" ${shift.openedBy===n?"selected":""}>${esc(n)}</option>`).join("")}
+        </select>
+      </div>
+      <div class="field">
+        <label>عهدة البداية (ج)</label>
+        <input type="number" step="any" min="0" id="esfOpeningCash" value="${Number(shift.openingCash)||0}">
+      </div>
+      <div class="field">
+        <label>وقت فتح الشفت</label>
+        <input type="time" id="esfOpenedTime" value="${(() => { const d = new Date(shift.openedAt || Date.now()); return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0'); })()}">
+      </div>
+      ${shift.status === "closed" ? `
+      <div class="field">
+        <label>الكاش الفعلي بالدرج (ج)</label>
+        <input type="number" step="any" min="0" id="esfCountedCash" value="${shift.countedCash !== null && shift.countedCash !== undefined ? Number(shift.countedCash) : 0}">
+      </div>` : `<div></div>`}
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 6px;">
+      <strong style="font-size:13.5px;">المصروفات (${expDraft.length})</strong>
+      <button type="button" class="btn btn-sm btn-ghost" id="esfAddExpBtn" style="border:1px solid var(--accent);color:var(--accent);">+ إضافة مصروف</button>
+    </div>
+    <div id="esfExpList" style="max-height:240px;overflow-y:auto;padding-left:2px;"></div>
+  `, `
+    <button class="btn btn-ghost" onclick="closeModal()">إلغاء</button>
+    <button class="btn btn-primary" id="esfSaveBtn">💾 حفظ التعديلات</button>
+    ${shift.status === "closed" ? `<button class="btn btn-ghost" id="esfSavePushBtn" style="border:1.5px solid var(--accent);color:var(--accent);font-weight:800;">💾📤 حفظ وتحديث الشيت</button>` : ""}
+  `);
+  renderExpDraftRows();
+
+  document.getElementById("esfAddExpBtn").addEventListener("click", () => {
+    expDraft.push({ at: new Date().toISOString(), category: "بضاعة", source: "cash", amount: 0, cashAmt: 0, visaAmt: 0, note: "", by: currentUser.name });
+    renderExpDraftRows();
+  });
+
+  function applySave(pushToo) {
+    shift.type = document.getElementById("esfType").value;
+    shift.openedBy = document.getElementById("esfOpenedBy").value;
+    shift.openingCash = Math.max(0, Number(document.getElementById("esfOpeningCash").value) || 0);
+    const otEl = document.getElementById("esfOpenedTime");
+    if (otEl && otEl.value) {
+      const [hh, mm] = otEl.value.split(":").map(Number);
+      const od = new Date(shift.openedAt || Date.now());
+      od.setHours(hh || 0, mm || 0, 0, 0);
+      shift.openedAt = od.toISOString();
+    }
+    const ccEl = document.getElementById("esfCountedCash");
+    if (ccEl && shift.status === "closed") shift.countedCash = Math.max(0, Number(ccEl.value) || 0);
+    shift.expenses = expDraft.filter(e => Number(e.amount) > 0).map(e => ({
+      at: e.at, category: e.category, source: e.source,
+      amount: Number(e.amount),
+      cashAmt: e.source === "visa" ? 0 : Number(e.amount),
+      visaAmt: e.source === "visa" ? Number(e.amount) : 0,
+      note: String(e.note || "").trim(), by: e.by || currentUser.name
+    }));
+    saveState(); renderTopbar(); renderShifts(); if (typeof renderReports === "function") renderReports(); closeModal();
+    if (pushToo && typeof pushShiftToAccountingSheet === "function") {
+      toast("تم الحفظ وجاري تحديث شيت الحسابات...", "ok");
+      pushShiftToAccountingSheet(shift);
+    } else {
+      toast("تم حفظ تعديلات الشفت ✓", "ok");
+    }
+  }
+  document.getElementById("esfSaveBtn").addEventListener("click", () => applySave(false));
+  const spBtn = document.getElementById("esfSavePushBtn");
+  if (spBtn) spBtn.addEventListener("click", () => applySave(true));
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const b = document.getElementById("btnEditActiveShift");
+  if (b) b.addEventListener("click", () => { const sh = getCurrentShift(); if (sh) openEditShiftFullModal(sh); });
+});
 
 /* Init */
 renderTopbar();
