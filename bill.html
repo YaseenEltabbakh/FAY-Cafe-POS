@@ -294,7 +294,7 @@ body{
 
 <div class="topbar">
   <div class="brand-name" id="cafeName">FAY Cafe</div>
-  <div class="brand-sub" id="cafeSub">الإسكندرية — فاتورتك المباشرة</div>
+  <div class="brand-sub" id="cafeSub">نورتنا — مستنيينك تاني قريب 🤍</div>
   <div class="table-pill" id="tablePill">جاري تحديد الترابيزة...</div>
 </div>
 
@@ -347,9 +347,9 @@ body{
       <div class="card-title" style="margin-top:16px;"><span>✨ تحب تسيب إكرامية (اختياري)؟</span></div>
       <div class="tip-grid" id="tipGrid">
         <button type="button" class="tip-chip active" data-tip-mode="fixed" data-tip-val="0">بدون</button>
-        <button type="button" class="tip-chip" data-tip-mode="pct" data-tip-val="5">5%</button>
-        <button type="button" class="tip-chip" data-tip-mode="pct" data-tip-val="10">10%</button>
-        <button type="button" class="tip-chip" data-tip-mode="pct" data-tip-val="15">15%</button>
+        <button type="button" class="tip-chip" data-tip-mode="round" data-tip-val="0" id="roundTipChip">قرّب الرقم</button>
+        <button type="button" class="tip-chip" data-tip-mode="fixed" data-tip-val="5">5 ج</button>
+        <button type="button" class="tip-chip" data-tip-mode="fixed" data-tip-val="10">10 ج</button>
         <button type="button" class="tip-chip" data-tip-mode="fixed" data-tip-val="20">20 ج</button>
         <button type="button" class="tip-chip" data-tip-mode="fixed" data-tip-val="50">50 ج</button>
       </div>
@@ -369,6 +369,7 @@ body{
         <div class="grand-val" id="grandVal">0 ج</div>
       </div>
 
+      <div style="margin-top:12px;background:#fffbeb;border:1.5px solid #f59e0b;border-radius:12px;padding:9px 12px;font-size:12.5px;font-weight:700;color:#92400e;line-height:1.55;text-align:center;">🙋 تنبيه: الدفع مش أونلاين — بعد ما تختار طريقتك وإكراميتك، ابعت الطلب أو <strong>نادي الويتر</strong> عشان تحاسب.</div>
       <button type="button" class="btn-primary" id="sendReqBtn">🔔 اطلب الحساب الآن</button>
       <div class="err-msg" id="errMsg"></div>
     </div>
@@ -382,7 +383,7 @@ body{
     </div>
   </div>
 
-  <div class="footer-note">الدفع بيتم مع الكابتن على الترابيزة أو في الكاشير — الفاتورة بتتحدث لحظياً</div>
+  <div class="footer-note">الفاتورة للعرض فقط وبتتحدث لحظياً — لتحصيل الحساب نادي الويتر أو توجه للكاشير</div>
 </div>
 
 <script>
@@ -447,12 +448,33 @@ function calcTotals(ord, settings){
   return { subtotal, discountAmt, serviceAmt, taxAmt, total };
 }
 
+function getRoundedTarget(total){
+  const t = Math.ceil(Number(total) || 0);
+  return Math.ceil((t + 0.001) / 5) * 5;
+}
+
 function getTipAmount(){
-  if (tipMode === "pct") return Math.round(currentTotals.total * (Number(tipVal) || 0) / 100);
+  if (tipMode === "round") {
+    const target = getRoundedTarget(currentTotals.total);
+    return Math.max(0, Math.round((target - currentTotals.total) * 100) / 100);
+  }
   return Math.max(0, Number(tipVal) || 0);
 }
 
+function updateRoundChip(){
+  const chip = document.getElementById("roundTipChip");
+  if (!chip) return;
+  if (!currentTotals.total || currentTotals.total <= 0) {
+    chip.textContent = "قرّب الرقم";
+    return;
+  }
+  const target = getRoundedTarget(currentTotals.total);
+  const diff = Math.max(0, Math.round((target - currentTotals.total) * 100) / 100);
+  chip.textContent = `لـ ${target} ج (+${Number.isInteger(diff) ? diff : diff.toFixed(2)})`;
+}
+
 function updateGrand(){
+  updateRoundChip();
   const tip = getTipAmount();
   const grand = currentTotals.total + tip;
   document.getElementById("grandVal").textContent = fmt(grand);
@@ -470,7 +492,10 @@ function renderState(pub){
     taxPct: (pub && Number(pub.taxPct)) || 0
   };
   document.getElementById("cafeName").textContent = currentSettings.cafeName;
-  document.getElementById("cafeSub").textContent = currentSettings.cafeSub;
+  const rawSub = (currentSettings.cafeSub || "").trim();
+  document.getElementById("cafeSub").textContent = (!rawSub || rawSub.includes("شكراً لزيارتكم") || rawSub.includes("الإسكندرية"))
+    ? "نورتنا — مستنيينك تاني قريب 🤍"
+    : rawSub;
   currentTableName = niceTableName(tableId, pub && pub.tables);
   document.getElementById("tablePill").textContent = "🪑 " + currentTableName;
 
@@ -551,6 +576,7 @@ async function init(){
     }, () => {
       document.getElementById("loadingCard").style.display = "none";
       document.getElementById("emptyCard").style.display = "block";
+      document.getElementById("tablePill").textContent = "🪑 " + niceTableName(tableId, null);
       document.getElementById("emptyText").textContent = "تعذر الاتصال بالسيرفر حالياً — تأكد من الإنترنت وجرب تاني.";
     });
   } catch (e) {
@@ -621,7 +647,7 @@ document.getElementById("sendReqBtn").addEventListener("click", async () => {
       (tipAmount > 0 ? `الإكرامية: <strong>${fmt(tipAmount)}</strong><br>` : "") +
       `الإجمالي: <strong>${fmt(grandTotal)}</strong>` +
       (note ? `<br>ملاحظة: ${escapeHtml(note)}` : "") +
-      `<br><br>الكابتن هيوصلك في ثواني — شكراً لزيارتك FAY Cafe 🤍`;
+      `<br><br><strong>الدفع بيتم مع الويتر على الترابيزة أو في الكاشير</strong> — لو حابب تحاسب دلوقتي نادي الويتر وقوله رقم الترابيزة 🤍`;
     document.getElementById("requestCard").style.display = "none";
     document.getElementById("sentCard").style.display = "block";
   } catch (e) {

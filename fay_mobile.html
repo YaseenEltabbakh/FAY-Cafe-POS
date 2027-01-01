@@ -582,6 +582,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
         <button class="btn btn-primary btn-block" id="accSwitchBtn">🔄 تبديل المستخدم / تسجيل خروج</button>
       </div>
 
+      <div class="card" id="mMenuMgrCard" style="display:none;">
+        <div style="font-weight:900;margin-bottom:4px;">☕ إدارة المنيو والأسعار</div>
+        <p style="font-size:12px;color:var(--ink-2);margin-bottom:10px;">أضف أو عدّل أصناف المنيو، الأسعار، أو خلي الصنف <strong>تيك أواي بس / صالة بس</strong> — بيتزامن فوراً مع الكاشير.</p>
+        <button class="btn btn-primary btn-block" id="mOpenMenuMgrBtn">✏️ تعديل / إضافة أصناف المنيو</button>
+      </div>
+
       <div class="card" id="ownerImpersonateCard">
         <div style="font-weight:900;margin-bottom:4px;">👑 معاينة بحساب موظف</div>
         <p style="font-size:12px;color:var(--ink-2);margin-bottom:10px;">ادخل على حساب أي موظف من موبايلك للمتابعة أو التجربة من غير ما تفك ربط جهازه (Device Lock).</p>
@@ -856,6 +862,11 @@ function getNextAutoShiftType() {
   return closed[closed.length - 1].type === "صباحي" ? "مسائي" : "صباحي";
 }
 function itemPrice(it, tid = activeTableId) { return (tid==="takeaway" && it.takeawayPrice > 0) ? Number(it.takeawayPrice) : Number(it.price)||0; }
+function isAllowedForTableMob(item, tid = activeTableId) {
+  const mode = (item && item.orderMode) || "both";
+  if (tid === "takeaway") return mode !== "dinein";
+  return mode !== "takeaway";
+}
 function shortCat(c) { const m = c.match(/\(([^)]+)\)/); return m ? m[1] : c; }
 function toast(msg, err=false) {
   const b = document.getElementById("toasts");
@@ -1062,7 +1073,7 @@ function renderCartMenu() {
   const q = (searchEl ? searchEl.value : "").trim().toLowerCase();
   const cats = [...new Set([...state.menu.map(m=>m.category), ...(state.customCategories||[])].filter(Boolean))];
   if (q) {
-    const hits = state.menu.filter(m => m.name.toLowerCase().includes(q) || m.category.toLowerCase().includes(q));
+    const hits = state.menu.filter(m => isAllowedForTableMob(m, activeTableId) && (m.name.toLowerCase().includes(q) || m.category.toLowerCase().includes(q)));
     crumbs.innerHTML = `<button class="crumb" id="mcClearQ">‹ رجوع</button><span style="font-size:12px;">نتائج البحث (${hits.length})</span>`;
     const clr = document.getElementById("mcClearQ");
     if (clr) clr.addEventListener("click", () => { if (searchEl) searchEl.value=""; renderCartMenu(); });
@@ -1071,7 +1082,7 @@ function renderCartMenu() {
   } else if (!activeCat) {
     crumbs.innerHTML = `<span style="font-size:12px;font-weight:800;color:var(--accent);">الأقسام (${cats.length})</span>`;
     stage.innerHTML = `<div class="cat-grid">` + cats.map(c => {
-      const cnt = state.menu.filter(m=>m.category===c).length;
+      const cnt = state.menu.filter(m=>m.category===c && isAllowedForTableMob(m, activeTableId)).length;
       return `<button class="cat-card" data-mccat="${esc(c)}"><strong style="font-size:13.5px;">${esc(shortCat(c))}</strong><span style="font-size:11px;color:var(--ink-3);">${cnt} صنف</span></button>`;
     }).join("") + `</div>`;
     stage.querySelectorAll("[data-mccat]").forEach(b => b.addEventListener("click", () => { activeCat = b.dataset.mccat; renderCartMenu(); }));
@@ -1079,7 +1090,7 @@ function renderCartMenu() {
     crumbs.innerHTML = `<button class="crumb" id="mcBackCats">‹ الأقسام</button><span style="font-weight:800;color:var(--accent);">${esc(shortCat(activeCat))}</span>`;
     const bk = document.getElementById("mcBackCats");
     if (bk) bk.addEventListener("click", () => { activeCat = null; renderCartMenu(); });
-    const list = state.menu.filter(m => m.category === activeCat);
+    const list = state.menu.filter(m => m.category === activeCat && isAllowedForTableMob(m, activeTableId));
     if (list.length) drawItems(stage, list);
     else stage.innerHTML = `<div style="text-align:center;color:var(--ink-3);padding:16px;">لا توجد أصناف في هذا القسم</div>`;
   }
@@ -1095,14 +1106,14 @@ function renderMenu() {
   const q = searchQ.trim().toLowerCase();
 
   if (q) {
-    const res = state.menu.filter(m=>m.name.toLowerCase().includes(q) || m.category.toLowerCase().includes(q));
+    const res = state.menu.filter(m=>isAllowedForTableMob(m, activeTableId) && (m.name.toLowerCase().includes(q) || m.category.toLowerCase().includes(q)));
     crumbs.innerHTML = `<button class="crumb" id="clrQ">‹ رجوع</button><span style="font-size:12px;">نتائج البحث (${res.length})</span>`;
     document.getElementById("clrQ").addEventListener("click", ()=>{ searchQ=""; document.getElementById("mSearch").value=""; renderMenu(); });
     drawItems(stage, res); return;
   }
   if (!activeCat) {
     crumbs.innerHTML = `<span style="font-size:12px;font-weight:800;color:var(--accent);">الأقسام (${cats.length})</span>`;
-    stage.innerHTML = `<div class="cat-grid">` + cats.map(c=>`<button class="cat-card" data-c="${esc(c)}"><strong style="font-size:13.5px;">${esc(shortCat(c))}</strong><span style="font-size:11px;color:var(--ink-3);">${state.menu.filter(m=>m.category===c).length} صنف</span></button>`).join("") + `</div>`;
+    stage.innerHTML = `<div class="cat-grid">` + cats.map(c=>`<button class="cat-card" data-c="${esc(c)}"><strong style="font-size:13.5px;">${esc(shortCat(c))}</strong><span style="font-size:11px;color:var(--ink-3);">${state.menu.filter(m=>m.category===c && isAllowedForTableMob(m, activeTableId)).length} صنف</span></button>`).join("") + `</div>`;
     stage.querySelectorAll(".cat-card").forEach(b=>b.addEventListener("click", ()=>{ activeCat=b.dataset.c; renderMenu(); }));
     return;
   }
@@ -1139,6 +1150,10 @@ function drawItems(stage, items) {
     if (!activeTableId) { promptPickTable("menu"); return; }
     const item = state.menu.find(m=>m.id===Number(c.dataset.id));
     if (!item) return;
+    if (!isAllowedForTableMob(item, activeTableId)) {
+      toast(item.orderMode === "takeaway" ? "الصنف ده تيك أواي فقط" : "الصنف ده للصالة فقط", true);
+      return;
+    }
     ensureHerbsVariantsMob();
     if (item.variants && item.variants.length) {
       openSheet("اختر نوع " + item.name, `
@@ -1963,11 +1978,162 @@ function updatePreviewBar() {
     bar.style.display = "none";
   }
 }
+
+function openMobMenuManager(filterCat = "ALL", searchTxt = "") {
+  const cats = [...new Set([...state.menu.map(m => m.category), ...(state.customCategories || [])].filter(Boolean))];
+  const q = (searchTxt || "").trim().toLowerCase();
+  const list = state.menu.filter(m => {
+    const mc = filterCat === "ALL" || m.category === filterCat;
+    const mq = !q || m.name.toLowerCase().includes(q) || m.category.toLowerCase().includes(q);
+    return mc && mq;
+  });
+  openSheet("إدارة المنيو (" + state.menu.length + ")", `
+    <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;">
+      <button class="btn btn-primary btn-block" id="mMgrAddBtn">➕ إضافة صنف جديد</button>
+      <input type="text" id="mMgrSearch" value="${esc(searchTxt)}" placeholder="ابحث عن صنف..." style="width:100%;padding:10px;border:1.5px solid var(--border);border-radius:10px;font-family:inherit;font-size:13.5px;">
+      <select id="mMgrCat" style="width:100%;padding:9px;border:1.5px solid var(--border);border-radius:10px;font-family:inherit;font-size:13px;">
+        <option value="ALL" ${filterCat==="ALL"?"selected":""}>كل الأقسام</option>
+        ${cats.map(c => `<option value="${esc(c)}" ${filterCat===c?"selected":""}>${esc(shortCat(c))}</option>`).join("")}
+      </select>
+    </div>
+    <div style="max-height:52vh;overflow-y:auto;display:flex;flex-direction:column;gap:7px;">
+      ${list.map(m => `
+        <button type="button" data-m-edit-id="${m.id}" style="text-align:right;background:#f8fbfa;border:1.5px solid var(--border);border-radius:12px;padding:10px 12px;font-family:inherit;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div>
+            <div style="font-weight:800;font-size:13.5px;color:var(--ink);">
+              ${esc(m.name)}
+              ${m.orderMode==="takeaway" ? `<span class="pill pill-blue" style="font-size:10px;padding:1px 6px;margin-right:4px;">تيك أواي بس</span>` : ""}
+              ${m.orderMode==="dinein" ? `<span class="pill pill-amber" style="font-size:10px;padding:1px 6px;margin-right:4px;">صالة بس</span>` : ""}
+            </div>
+            <div style="font-size:11.5px;color:var(--ink-3);margin-top:2px;">${esc(shortCat(m.category))}${m.takeawayPrice>0?` • تيك أواي: ${money(m.takeawayPrice)}`:""}</div>
+          </div>
+          <div style="font-weight:900;color:var(--accent);white-space:nowrap;">${money(m.price)}</div>
+        </button>
+      `).join("") || `<div style="text-align:center;color:var(--ink-3);padding:16px;">مفيش أصناف مطابقة</div>`}
+    </div>
+  `);
+  const addB = document.getElementById("mMgrAddBtn");
+  if (addB) addB.addEventListener("click", () => openMobMenuItemEditor(null));
+  const catS = document.getElementById("mMgrCat");
+  if (catS) catS.addEventListener("change", () => openMobMenuManager(catS.value, (document.getElementById("mMgrSearch")||{}).value||""));
+  const srch = document.getElementById("mMgrSearch");
+  if (srch) {
+    let tmr;
+    srch.addEventListener("input", () => { clearTimeout(tmr); tmr = setTimeout(() => openMobMenuManager(filterCat, srch.value), 220); });
+  }
+  document.querySelectorAll("[data-m-edit-id]").forEach(b => b.addEventListener("click", () => {
+    const it = state.menu.find(x => x.id === Number(b.dataset.mEditId));
+    if (it) openMobMenuItemEditor(it);
+  }));
+}
+
+function openMobMenuItemEditor(item) {
+  const cats = [...new Set([...state.menu.map(m => m.category), ...(state.customCategories || [])].filter(Boolean))];
+  const curMode = (item && item.orderMode) || "both";
+  openSheet(item ? ("تعديل: " + item.name) : "➕ إضافة صنف جديد", `
+    <div style="display:flex;flex-direction:column;gap:9px;">
+      <label style="font-size:12px;font-weight:800;">اسم الصنف</label>
+      <input id="mMiName" type="text" value="${esc(item?item.name:"")}" placeholder="مثال: أيس ماتشا" style="padding:10px;border:1.5px solid var(--border);border-radius:10px;font-family:inherit;font-size:14px;">
+
+      <label style="font-size:12px;font-weight:800;">القسم</label>
+      <select id="mMiCat" style="padding:10px;border:1.5px solid var(--border);border-radius:10px;font-family:inherit;font-size:13.5px;">
+        ${cats.map(c => `<option value="${esc(c)}" ${(item && item.category===c)?"selected":""}>${esc(shortCat(c))}</option>`).join("")}
+      </select>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div>
+          <label style="font-size:12px;font-weight:800;">سعر الصالة (ج)</label>
+          <input id="mMiPrice" type="number" step="any" value="${item?item.price:""}" style="width:100%;padding:10px;border:1.5px solid var(--border);border-radius:10px;font-family:inherit;font-size:14px;">
+        </div>
+        <div>
+          <label style="font-size:12px;font-weight:800;">تيك أواي (اختياري)</label>
+          <input id="mMiTake" type="number" step="any" value="${(item && item.takeawayPrice>0)?item.takeawayPrice:""}" placeholder="زي الصالة" style="width:100%;padding:10px;border:1.5px solid var(--border);border-radius:10px;font-family:inherit;font-size:14px;">
+        </div>
+      </div>
+
+      <label style="font-size:12px;font-weight:800;">متاح في (مكان البيع)</label>
+      <select id="mMiMode" style="padding:10px;border:1.5px solid var(--border);border-radius:10px;font-family:inherit;font-size:13.5px;">
+        <option value="both" ${curMode==="both"?"selected":""}>الكل (صالة + تيك أواي)</option>
+        <option value="takeaway" ${curMode==="takeaway"?"selected":""}>تيك أواي فقط</option>
+        <option value="dinein" ${curMode==="dinein"?"selected":""}>صالة فقط (بدون تيك أواي)</option>
+      </select>
+
+      <label style="font-size:12px;font-weight:800;">خيارات داخلية (اختياري — افصل بفاصلة)</label>
+      <input id="mMiVars" type="text" value="${esc(item && Array.isArray(item.variants) ? item.variants.join("، ") : "")}" placeholder="ينسون، نعناع، كركديه" style="padding:10px;border:1.5px solid var(--border);border-radius:10px;font-family:inherit;font-size:13.5px;">
+
+      <label style="font-size:12px;font-weight:800;">ملاحظة (اختياري)</label>
+      <input id="mMiNote" type="text" value="${esc(item?(item.note||""):"")}" style="padding:10px;border:1.5px solid var(--border);border-radius:10px;font-family:inherit;font-size:13.5px;">
+
+      <div style="display:flex;gap:8px;margin-top:6px;">
+        <button class="btn btn-primary" style="flex:1;" id="mMiSaveBtn">💾 حفظ</button>
+        <button class="btn btn-ghost" style="border:1.5px solid var(--border);" id="mMiBackBtn">رجوع</button>
+      </div>
+      ${item ? `<button class="btn btn-ghost" style="border:1.5px solid #e74c3c;color:#c0392b;margin-top:4px;" id="mMiDelBtn">🗑️ حذف الصنف</button>` : ""}
+    </div>
+  `);
+
+  document.getElementById("mMiBackBtn").addEventListener("click", () => openMobMenuManager());
+  document.getElementById("mMiSaveBtn").addEventListener("click", () => {
+    const name = document.getElementById("mMiName").value.trim();
+    const cat = document.getElementById("mMiCat").value;
+    const price = Number(document.getElementById("mMiPrice").value) || 0;
+    const take = Number(document.getElementById("mMiTake").value) || 0;
+    const mode = document.getElementById("mMiMode").value || "both";
+    const varsRaw = document.getElementById("mMiVars").value.trim();
+    const variants = varsRaw ? varsRaw.split(/[,،\n]+/).map(s => s.trim()).filter(Boolean) : [];
+    const note = document.getElementById("mMiNote").value.trim();
+    if (!name) { toast("أدخل اسم الصنف", true); return; }
+    if (item) {
+      item.name = name; item.category = cat; item.price = price;
+      item.takeawayPrice = take > 0 ? take : null; item.note = note;
+      if (mode !== "both") item.orderMode = mode; else delete item.orderMode;
+      if (variants.length) item.variants = variants; else delete item.variants;
+      toast("تم تحديث الصنف ✓");
+    } else {
+      const nextId = state.nextMenuId || (Math.max(0, ...state.menu.map(x => Number(x.id)||0)) + 1);
+      state.nextMenuId = nextId + 1;
+      const obj = { id: nextId, category: cat, name, oldPrice: price, price, takeawayPrice: take > 0 ? take : null, note };
+      if (mode !== "both") obj.orderMode = mode;
+      if (variants.length) obj.variants = variants;
+      state.menu.push(obj);
+      toast("تم إضافة الصنف ✓");
+    }
+    saveState();
+    renderAll();
+    openMobMenuManager();
+  });
+
+  if (item) {
+    let armed = false;
+    const delBtn = document.getElementById("mMiDelBtn");
+    delBtn.addEventListener("click", () => {
+      if (!armed) {
+        armed = true;
+        delBtn.textContent = "⚠️ اضغط تاني لتأكيد الحذف";
+        delBtn.style.background = "#fdecea";
+        return;
+      }
+      state.menu = state.menu.filter(x => x.id !== item.id);
+      saveState();
+      renderAll();
+      toast("تم حذف الصنف");
+      openMobMenuManager();
+    });
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const btn = document.getElementById("mOpenMenuMgrBtn");
+  if (btn) btn.addEventListener("click", () => openMobMenuManager());
+});
+
 function renderAccount() {
   document.getElementById("accName").textContent = currentUser.name;
   document.getElementById("accRole").textContent = ROLES[currentUser.role].label;
   document.getElementById("mCloudId").value = cloudCafeId;
   if (cloudCfg) document.getElementById("mCloudCfg").value = JSON.stringify(cloudCfg);
+  const mgrCard = document.getElementById("mMenuMgrCard");
+  if (mgrCard) mgrCard.style.display = (currentUser.role === "owner" || hasPerm("manage_menu")) ? "block" : "none";
   const imp = document.getElementById("ownerImpList");
   if (imp) {
     const others = (state.users || []).filter(u => u.role !== "owner");

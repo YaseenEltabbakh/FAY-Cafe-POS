@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>حسابك — FAY Cafe</title>
+<meta name="theme-color" content="#022c22">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f2f5f4;
+  --card:#ffffff;
+  --brand:#064e3b;
+  --brand-d:#022c22;
+  --gold:#c8a24a;
+  --gold-soft:#fdf8eb;
+  --ink:#0f201d;
+  --ink-2:#4f6662;
+  --line:#e1e8e6;
+  --ok:#0f766e;
+  --err:#b91c1c;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+body{
+  font-family:'Cairo',system-ui,-apple-system,sans-serif;
+  background:var(--bg);
+  color:var(--ink);
+  min-height:100vh;
+  padding-bottom:32px;
+}
+.topbar{
+  background:linear-gradient(135deg,var(--brand-d),var(--brand));
+  color:#fff;
+  padding:20px 16px 26px;
+  text-align:center;
+  border-bottom:3px solid var(--gold);
+}
+.brand-name{
+  font-size:24px;
+  font-weight:900;
+  letter-spacing:.5px;
+}
+.brand-sub{
+  font-size:12.5px;
+  color:#cde4dd;
+  margin-top:2px;
+}
+.table-pill{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  margin-top:12px;
+  background:rgba(200,162,74,.18);
+  border:1px solid var(--gold);
+  color:#fff;
+  padding:6px 16px;
+  border-radius:999px;
+  font-weight:800;
+  font-size:14px;
+}
+.wrap{
+  max-width:480px;
+  margin:-12px auto 0;
+  padding:0 14px;
+}
+.card{
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:18px;
+  padding:18px;
+  margin-bottom:14px;
+  box-shadow:0 6px 22px rgba(2,44,34,.06);
+}
+.card-title{
+  font-size:15px;
+  font-weight:800;
+  color:var(--brand-d);
+  margin-bottom:12px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+}
+.live-dot{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  font-size:11.5px;
+  font-weight:700;
+  color:#0f766e;
+  background:#e6f6f3;
+  padding:3px 9px;
+  border-radius:999px;
+}
+.live-dot::before{
+  content:"";
+  width:7px;height:7px;border-radius:50%;
+  background:#10b981;
+  animation:pulse 1.8s infinite;
+}
+@keyframes pulse{
+  0%,100%{opacity:1;transform:scale(1);}
+  50%{opacity:.45;transform:scale(.85);}
+}
+.receipt-table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:13.5px;
+}
+.receipt-table th{
+  text-align:right;
+  color:var(--ink-2);
+  font-weight:700;
+  font-size:12px;
+  padding:0 0 8px;
+  border-bottom:1px dashed #cbd5d3;
+}
+.receipt-table td{
+  padding:9px 0;
+  border-bottom:1px dashed #edf2f0;
+  vertical-align:top;
+}
+.receipt-table tr:last-child td{border-bottom:none;}
+.item-name{font-weight:700;color:var(--ink);}
+.item-sub{font-size:11.5px;color:var(--ink-2);margin-top:2px;}
+.num{text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.price{text-align:left;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.totals{
+  border-top:2px dashed #cbd5d3;
+  margin-top:10px;
+  padding-top:12px;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  font-size:13.5px;
+}
+.t-row{display:flex;justify-content:space-between;align-items:center;}
+.t-row.muted{color:var(--ink-2);}
+.t-row.main{
+  font-size:17px;
+  font-weight:900;
+  color:var(--brand-d);
+  margin-top:4px;
+  padding-top:8px;
+  border-top:1px solid var(--line);
+}
+.pay-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+}
+.pay-btn{
+  border:2px solid var(--line);
+  background:#fff;
+  border-radius:14px;
+  padding:14px 10px;
+  cursor:pointer;
+  font-family:inherit;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:4px;
+  transition:.15s;
+  color:var(--ink);
+}
+.pay-btn .ic{font-size:26px;}
+.pay-btn .lb{font-size:15px;font-weight:800;}
+.pay-btn.active{
+  border-color:var(--brand);
+  background:#ecf7f3;
+  color:var(--brand-d);
+  box-shadow:0 4px 14px rgba(6,78,59,.14);
+}
+.tip-grid{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:8px;
+  margin-bottom:10px;
+}
+.tip-chip{
+  border:1.5px solid var(--line);
+  background:#fff;
+  border-radius:11px;
+  padding:9px 6px;
+  font-family:inherit;
+  font-size:13px;
+  font-weight:800;
+  color:var(--ink);
+  cursor:pointer;
+  transition:.15s;
+}
+.tip-chip.active{
+  background:var(--gold-soft);
+  border-color:var(--gold);
+  color:#7c5b11;
+}
+.tip-input-row{
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.field-input{
+  width:100%;
+  border:1.5px solid var(--line);
+  border-radius:12px;
+  padding:10px 12px;
+  font-family:inherit;
+  font-size:14px;
+  font-weight:700;
+  color:var(--ink);
+  background:#fbfcfc;
+  outline:none;
+}
+.field-input:focus{border-color:var(--brand);background:#fff;}
+.grand-box{
+  background:linear-gradient(135deg,#ecf7f3,#f9f6ee);
+  border:1.5px solid var(--gold);
+  border-radius:14px;
+  padding:13px 14px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-top:12px;
+}
+.grand-label{font-size:13px;font-weight:800;color:var(--brand-d);}
+.grand-sub{font-size:11.5px;color:var(--ink-2);}
+.grand-val{font-size:24px;font-weight:900;color:var(--brand-d);font-variant-numeric:tabular-nums;}
+.btn-primary{
+  width:100%;
+  border:none;
+  border-radius:14px;
+  background:linear-gradient(135deg,var(--brand),var(--brand-d));
+  color:#fff;
+  padding:15px 16px;
+  font-family:inherit;
+  font-size:16px;
+  font-weight:900;
+  cursor:pointer;
+  margin-top:14px;
+  box-shadow:0 8px 20px rgba(2,44,34,.22);
+  transition:.15s;
+}
+.btn-primary:active{transform:scale(.98);}
+.btn-primary:disabled{opacity:.6;cursor:not-allowed;}
+.btn-secondary{
+  width:100%;
+  border:1.5px solid var(--line);
+  border-radius:12px;
+  background:#fff;
+  color:var(--brand-d);
+  padding:11px 14px;
+  font-family:inherit;
+  font-size:14px;
+  font-weight:800;
+  cursor:pointer;
+  margin-top:10px;
+}
+.center-state{
+  text-align:center;
+  padding:28px 16px;
+}
+.center-state .big-ic{font-size:48px;margin-bottom:10px;}
+.center-state h2{font-size:19px;font-weight:900;color:var(--brand-d);margin-bottom:6px;}
+.center-state p{font-size:13.5px;color:var(--ink-2);line-height:1.7;}
+.err-msg{
+  color:var(--err);
+  font-size:12.5px;
+  font-weight:700;
+  margin-top:8px;
+  text-align:center;
+}
+.fb-link{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  margin-top:14px;
+  color:var(--brand);
+  font-weight:800;
+  font-size:13.5px;
+  text-decoration:none;
+  border:1.5px solid var(--brand);
+  padding:8px 16px;
+  border-radius:999px;
+}
+.footer-note{
+  text-align:center;
+  font-size:11.5px;
+  color:var(--ink-2);
+  margin-top:16px;
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand-name" id="cafeName">FAY Cafe</div>
+  <div class="brand-sub" id="cafeSub">نورتنا — مستنيينك تاني قريب 🤍</div>
+  <div class="table-pill" id="tablePill">جاري تحديد الترابيزة...</div>
+</div>
+
+<div class="wrap">
+  <div class="card center-state" id="loadingCard">
+    <div class="big-ic">⏳</div>
+    <h2>لحظة واحدة...</h2>
+    <p>بنحمّل فاتورتك المباشرة من الكاشير.</p>
+  </div>
+
+  <div class="card center-state" id="emptyCard" style="display:none;">
+    <div class="big-ic">☕</div>
+    <h2>مفيش حساب مفتوح حالياً</h2>
+    <p id="emptyText">الترابيزة دي مفيش عليها أوردر مفتوح دلوقتي. لو طلبت من الكابتن، الفاتورة هتظهر هنا تلقائي أول ما تتسجل.</p>
+    <a class="fb-link" href="feedback.html">💬 قولنا رأيك أو تقييمك</a>
+  </div>
+
+  <div id="billWrap" style="display:none;">
+    <div class="card">
+      <div class="card-title">
+        <span>🧾 تفاصيل الفاتورة</span>
+        <span class="live-dot">مباشر</span>
+      </div>
+      <table class="receipt-table">
+        <thead>
+          <tr>
+            <th>الصنف</th>
+            <th class="num">الكمية</th>
+            <th class="price">الإجمالي</th>
+          </tr>
+        </thead>
+        <tbody id="itemsBody"></tbody>
+      </table>
+      <div class="totals" id="totalsBox"></div>
+    </div>
+
+    <div class="card" id="requestCard">
+      <div class="card-title"><span>💳 طريقة الدفع</span></div>
+      <div class="pay-grid">
+        <button type="button" class="pay-btn active" data-pay="cash" id="payCashBtn">
+          <span class="ic">💵</span>
+          <span class="lb">كاش</span>
+        </button>
+        <button type="button" class="pay-btn" data-pay="visa" id="payVisaBtn">
+          <span class="ic">💳</span>
+          <span class="lb">فيزا</span>
+        </button>
+      </div>
+
+      <div class="card-title" style="margin-top:16px;"><span>✨ تحب تسيب إكرامية (اختياري)؟</span></div>
+      <div class="tip-grid" id="tipGrid">
+        <button type="button" class="tip-chip active" data-tip-mode="fixed" data-tip-val="0">بدون</button>
+        <button type="button" class="tip-chip" data-tip-mode="round" data-tip-val="0" id="roundTipChip">قرّب الرقم</button>
+        <button type="button" class="tip-chip" data-tip-mode="fixed" data-tip-val="5">5 ج</button>
+        <button type="button" class="tip-chip" data-tip-mode="fixed" data-tip-val="10">10 ج</button>
+        <button type="button" class="tip-chip" data-tip-mode="fixed" data-tip-val="20">20 ج</button>
+        <button type="button" class="tip-chip" data-tip-mode="fixed" data-tip-val="50">50 ج</button>
+      </div>
+      <div class="tip-input-row">
+        <input type="number" min="0" step="1" inputmode="decimal" class="field-input" id="customTipInput" placeholder="أو اكتب مبلغ إكرامية مخصص (ج)">
+      </div>
+
+      <div style="margin-top:12px;">
+        <input type="text" maxlength="120" class="field-input" id="guestNoteInput" placeholder="ملاحظة للويتر (اختياري — مثلاً: فكة من 500)">
+      </div>
+
+      <div class="grand-box">
+        <div>
+          <div class="grand-label">الإجمالي المطلوب</div>
+          <div class="grand-sub" id="grandSub">حسابك: 0 ج</div>
+        </div>
+        <div class="grand-val" id="grandVal">0 ج</div>
+      </div>
+
+      <div style="margin-top:12px;background:#fffbeb;border:1.5px solid #f59e0b;border-radius:12px;padding:9px 12px;font-size:12.5px;font-weight:700;color:#92400e;line-height:1.55;text-align:center;">🙋 تنبيه: الدفع مش أونلاين — بعد ما تختار طريقتك وإكراميتك، ابعت الطلب أو <strong>نادي الويتر</strong> عشان تحاسب.</div>
+      <button type="button" class="btn-primary" id="sendReqBtn">🔔 اطلب الحساب الآن</button>
+      <div class="err-msg" id="errMsg"></div>
+    </div>
+
+    <div class="card center-state" id="sentCard" style="display:none;">
+      <div class="big-ic">✅</div>
+      <h2>تم إرسال طلب الحساب للكاشير!</h2>
+      <p id="sentSummary"></p>
+      <button type="button" class="btn-secondary" id="editReqBtn">تعديل الطلب أو إعادة الإرسال</button>
+      <a class="fb-link" href="feedback.html">⭐ قيّم تجربتك في FAY Cafe</a>
+    </div>
+  </div>
+
+  <div class="footer-note">الفاتورة للعرض فقط وبتتحدث لحظياً — لتحصيل الحساب نادي الويتر أو توجه للكاشير</div>
+</div>
+
+<script>
+const FIREBASE_CFG = {
+  apiKey: "AIzaSyCKSZL5RqRs5kvemiviS--pkE9t_xezQRo",
+  authDomain: "fay-cafe-pos.firebaseapp.com",
+  projectId: "fay-cafe-pos",
+  storageBucket: "fay-cafe-pos.firebasestorage.app",
+  messagingSenderId: "171857495385",
+  appId: "1:171857495385:web:291b5cb36dfff0d6feb848",
+  measurementId: "G-5ZE95SH7P5"
+};
+
+const params = new URLSearchParams(location.search);
+const tableId = (params.get("t") || "").trim();
+const cafeId = (params.get("c") || "fay_cafe_main").trim();
+
+let db = null;
+let currentOrder = null;
+let currentTableName = tableId || "—";
+let currentSettings = { cafeName: "FAY Cafe", cafeSub: "الإسكندرية", servicePct: 0, taxPct: 0 };
+let currentTotals = { subtotal: 0, discountAmt: 0, serviceAmt: 0, taxAmt: 0, total: 0 };
+let payMethod = "cash";
+let tipMode = "fixed";
+let tipVal = 0;
+
+function fmt(n){
+  const v = Math.round((Number(n) || 0) * 100) / 100;
+  return (Number.isInteger(v) ? String(v) : v.toFixed(2)) + " ج";
+}
+
+function niceTableName(id, tables){
+  if (Array.isArray(tables)) {
+    const f = tables.find(t => t.id === id);
+    if (f && f.name) {
+      return f.name
+        .replace(/^Table\s+/i, "ترابيزة ")
+        .replace(/^Bar\s+/i, "بار ")
+        .replace(/^Out\s+/i, "أوت دور ");
+    }
+  }
+  if (/^t\d+$/i.test(id)) return "ترابيزة " + id.slice(1);
+  if (/^bar\d+$/i.test(id)) return "بار " + id.slice(3);
+  if (/^out\d+$/i.test(id)) return "أوت دور " + id.slice(3);
+  return id || "ترابيزة غير محددة";
+}
+
+function calcTotals(ord, settings){
+  if (!ord || !Array.isArray(ord.items) || !ord.items.length) {
+    return { subtotal: 0, discountAmt: 0, serviceAmt: 0, taxAmt: 0, total: 0 };
+  }
+  const subtotal = ord.items.reduce((s, it) => s + (Number(it.price) || 0) * (Number(it.qty) || 0), 0);
+  let discountAmt = 0;
+  if (Number(ord.discount) > 0) {
+    discountAmt = ord.discountType === "percent" ? subtotal * Number(ord.discount) / 100 : Number(ord.discount);
+    discountAmt = Math.min(subtotal, Math.max(0, discountAmt));
+  }
+  const afterDisc = Math.max(0, subtotal - discountAmt);
+  const serviceAmt = afterDisc * (Number(settings.servicePct) || 0) / 100;
+  const taxAmt = (afterDisc + serviceAmt) * (Number(settings.taxPct) || 0) / 100;
+  const total = afterDisc + serviceAmt + taxAmt;
+  return { subtotal, discountAmt, serviceAmt, taxAmt, total };
+}
+
+function getRoundedTarget(total){
+  const t = Math.ceil(Number(total) || 0);
+  const mod = t % 10;
+  if (mod === 0) return t + 10;
+  if (mod < 5) return Math.floor(t / 10) * 10 + 5;
+  return Math.ceil(t / 10) * 10;
+}
+
+function getTipAmount(){
+  if (tipMode === "round") {
+    const target = getRoundedTarget(currentTotals.total);
+    return Math.max(0, Math.round((target - currentTotals.total) * 100) / 100);
+  }
+  return Math.max(0, Number(tipVal) || 0);
+}
+
+function updateRoundChip(){
+  const chip = document.getElementById("roundTipChip");
+  if (!chip) return;
+  if (!currentTotals.total || currentTotals.total <= 0) {
+    chip.textContent = "قرّب الرقم";
+    return;
+  }
+  const target = getRoundedTarget(currentTotals.total);
+  const diff = Math.max(0, Math.round((target - currentTotals.total) * 100) / 100);
+  chip.textContent = `لـ ${target} ج (+${Number.isInteger(diff) ? diff : diff.toFixed(2)})`;
+}
+
+function updateGrand(){
+  updateRoundChip();
+  const tip = getTipAmount();
+  const grand = currentTotals.total + tip;
+  document.getElementById("grandVal").textContent = fmt(grand);
+  document.getElementById("grandSub").textContent = tip > 0
+    ? `حسابك: ${fmt(currentTotals.total)} + إكرامية: ${fmt(tip)}`
+    : `حسابك: ${fmt(currentTotals.total)} (بدون إكرامية)`;
+}
+
+function renderState(pub){
+  document.getElementById("loadingCard").style.display = "none";
+  currentSettings = {
+    cafeName: (pub && pub.cafeName) || "FAY Cafe",
+    cafeSub: (pub && pub.cafeSub) || "الإسكندرية",
+    servicePct: (pub && Number(pub.servicePct)) || 0,
+    taxPct: (pub && Number(pub.taxPct)) || 0
+  };
+  document.getElementById("cafeName").textContent = currentSettings.cafeName;
+  const rawSub = (currentSettings.cafeSub || "").trim();
+  document.getElementById("cafeSub").textContent = (!rawSub || rawSub.includes("شكراً لزيارتكم") || rawSub.includes("الإسكندرية"))
+    ? "نورتنا — مستنيينك تاني قريب 🤍"
+    : rawSub;
+  currentTableName = niceTableName(tableId, pub && pub.tables);
+  document.getElementById("tablePill").textContent = "🪑 " + currentTableName;
+
+  if (!tableId) {
+    document.getElementById("billWrap").style.display = "none";
+    document.getElementById("emptyCard").style.display = "block";
+    document.getElementById("emptyText").textContent = "اللينك مش محدد رقم الترابيزة. امسح الـ QR اللي موجود على الترابيزة.";
+    return;
+  }
+
+  const ord = pub && pub.activeOrders && pub.activeOrders[tableId];
+  currentOrder = ord;
+  if (!ord || !Array.isArray(ord.items) || !ord.items.length) {
+    document.getElementById("billWrap").style.display = "none";
+    document.getElementById("emptyCard").style.display = "block";
+    return;
+  }
+
+  document.getElementById("emptyCard").style.display = "none";
+  document.getElementById("billWrap").style.display = "block";
+
+  const body = document.getElementById("itemsBody");
+  body.innerHTML = "";
+  ord.items.forEach(it => {
+    const tr = document.createElement("tr");
+    const extra = [it.variant, it.note].filter(Boolean).join(" • ");
+    const lineTot = (Number(it.price) || 0) * (Number(it.qty) || 0);
+    tr.innerHTML = `
+      <td>
+        <div class="item-name">${escapeHtml(it.name || "")}</div>
+        ${extra ? `<div class="item-sub">${escapeHtml(extra)}</div>` : ""}
+      </td>
+      <td class="num">× ${Number(it.qty) || 0}</td>
+      <td class="price">${fmt(lineTot)}</td>
+    `;
+    body.appendChild(tr);
+  });
+
+  currentTotals = calcTotals(ord, currentSettings);
+  const tRows = [];
+  tRows.push(`<div class="t-row muted"><span>المجموع الفرعي</span><span>${fmt(currentTotals.subtotal)}</span></div>`);
+  if (currentTotals.discountAmt > 0) {
+    tRows.push(`<div class="t-row muted"><span>الخصم</span><span>- ${fmt(currentTotals.discountAmt)}</span></div>`);
+  }
+  if (currentTotals.serviceAmt > 0) {
+    tRows.push(`<div class="t-row muted"><span>الخدمة (${currentSettings.servicePct}%)</span><span>${fmt(currentTotals.serviceAmt)}</span></div>`);
+  }
+  if (currentTotals.taxAmt > 0) {
+    tRows.push(`<div class="t-row muted"><span>الضريبة (${currentSettings.taxPct}%)</span><span>${fmt(currentTotals.taxAmt)}</span></div>`);
+  }
+  tRows.push(`<div class="t-row main"><span>الإجمالي الأساسي</span><span>${fmt(currentTotals.total)}</span></div>`);
+  document.getElementById("totalsBox").innerHTML = tRows.join("");
+
+  updateGrand();
+}
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+}
+
+function loadScript(src){
+  return new Promise((res, rej) => {
+    if (document.querySelector(`script[src="${src}"]`)) return res();
+    const s = document.createElement("script");
+    s.src = src; s.onload = res; s.onerror = rej;
+    document.head.appendChild(s);
+  });
+}
+
+async function init(){
+  try {
+    await loadScript("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js");
+    await loadScript("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js");
+    if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CFG);
+    db = firebase.firestore();
+    db.collection("public_state").doc(cafeId).onSnapshot(snap => {
+      renderState(snap.exists ? snap.data() : null);
+    }, () => {
+      document.getElementById("loadingCard").style.display = "none";
+      document.getElementById("emptyCard").style.display = "block";
+      document.getElementById("tablePill").textContent = "🪑 " + niceTableName(tableId, null);
+      document.getElementById("emptyText").textContent = "تعذر الاتصال بالسيرفر حالياً — تأكد من الإنترنت وجرب تاني.";
+    });
+  } catch (e) {
+    document.getElementById("loadingCard").style.display = "none";
+    document.getElementById("emptyCard").style.display = "block";
+    document.getElementById("emptyText").textContent = "تعذر تحميل الفاتورة حالياً — تأكد من الإنترنت وجرب تاني.";
+  }
+}
+
+document.querySelectorAll(".pay-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".pay-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    payMethod = btn.dataset.pay;
+  });
+});
+
+document.querySelectorAll(".tip-chip").forEach(chip => {
+  chip.addEventListener("click", () => {
+    document.querySelectorAll(".tip-chip").forEach(c => c.classList.remove("active"));
+    chip.classList.add("active");
+    tipMode = chip.dataset.tipMode;
+    tipVal = Number(chip.dataset.tipVal) || 0;
+    document.getElementById("customTipInput").value = "";
+    updateGrand();
+  });
+});
+
+document.getElementById("customTipInput").addEventListener("input", (e) => {
+  const v = e.target.value;
+  document.querySelectorAll(".tip-chip").forEach(c => c.classList.remove("active"));
+  tipMode = "fixed";
+  tipVal = Math.max(0, Number(v) || 0);
+  if (!v) {
+    const zeroChip = document.querySelector('.tip-chip[data-tip-val="0"]');
+    if (zeroChip) zeroChip.classList.add("active");
+  }
+  updateGrand();
+});
+
+document.getElementById("sendReqBtn").addEventListener("click", async () => {
+  const errEl = document.getElementById("errMsg");
+  errEl.textContent = "";
+  if (!db || !currentOrder) return;
+  const btn = document.getElementById("sendReqBtn");
+  btn.disabled = true;
+  btn.textContent = "جاري الإرسال...";
+  const tipAmount = getTipAmount();
+  const grandTotal = currentTotals.total + tipAmount;
+  const note = (document.getElementById("guestNoteInput").value || "").trim();
+  try {
+    await db.collection("bill_requests").add({
+      cafeId,
+      tableId,
+      tableName: currentTableName,
+      paymentMethod: payMethod,
+      tipAmount,
+      orderTotal: Math.round(currentTotals.total * 100) / 100,
+      grandTotal: Math.round(grandTotal * 100) / 100,
+      note,
+      status: "pending",
+      createdAt: Date.now()
+    });
+    const payLabel = payMethod === "visa" ? "💳 فيزا" : "💵 كاش";
+    document.getElementById("sentSummary").innerHTML =
+      `<strong>${escapeHtml(currentTableName)}</strong><br>` +
+      `طريقة الدفع: <strong>${payLabel}</strong><br>` +
+      (tipAmount > 0 ? `الإكرامية: <strong>${fmt(tipAmount)}</strong><br>` : "") +
+      `الإجمالي: <strong>${fmt(grandTotal)}</strong>` +
+      (note ? `<br>ملاحظة: ${escapeHtml(note)}` : "") +
+      `<br><br><strong>الدفع بيتم مع الويتر على الترابيزة أو في الكاشير</strong> — لو حابب تحاسب دلوقتي نادي الويتر وقوله رقم الترابيزة 🤍`;
+    document.getElementById("requestCard").style.display = "none";
+    document.getElementById("sentCard").style.display = "block";
+  } catch (e) {
+    errEl.textContent = "حصل خطأ في الإرسال — جرب تاني أو نادي الكابتن.";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "🔔 اطلب الحساب الآن";
+  }
+});
+
+document.getElementById("editReqBtn").addEventListener("click", () => {
+  document.getElementById("sentCard").style.display = "none";
+  document.getElementById("requestCard").style.display = "block";
+});
+
+init();
+</script>
+</body>
+</html>
