@@ -2159,10 +2159,7 @@ document.getElementById("ownerPreviewExitBtn").addEventListener("click", () => {
 });
 
 /* Login */
-function openLogin() {
-  document.getElementById("lUser").value = "";
-  document.getElementById("lPass").value = "";
-  document.getElementById("lErr").textContent = "";
+function renderLockQuick() {
   const caps = state.users.filter(u=>u.role==="captain");
   const admins = state.users.filter(u=>u.role!=="captain");
   document.getElementById("lQuick").innerHTML =
@@ -2173,6 +2170,12 @@ function openLogin() {
     if (b.dataset.q==="1") { document.getElementById("lPass").value = b.dataset.p; doLogin(); }
     else { document.getElementById("lPass").value=""; document.getElementById("lPass").focus(); }
   }));
+}
+function openLogin() {
+  document.getElementById("lUser").value = "";
+  document.getElementById("lPass").value = "";
+  document.getElementById("lErr").textContent = "";
+  renderLockQuick();
   document.getElementById("loginOv").classList.add("open");
 }
 const FAY_DEV_KEY = "fay_cafe_device_id";
@@ -2370,6 +2373,7 @@ async function initCloud() {
           }
         }
         renderAll();
+        if (document.getElementById("loginOv").classList.contains("open")) renderLockQuick();
         applyingRemote = false;
       }
     }, ()=>setCloudUI(false, "خطأ اتصال بالسحابة"));

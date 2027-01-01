@@ -1865,10 +1865,7 @@ function renderTopbar() {
 }
 
 /* Lock Screen (Username & Password) */
-function openLockScreen() {
-  document.getElementById("loginUsername").value = "";
-  document.getElementById("loginPassword").value = "";
-  document.getElementById("loginError").textContent = "";
+function renderLockAccounts() {
   const demo = document.getElementById("demoAccounts");
   const captains = state.users.filter(u => u.role === "captain");
   const admins = state.users.filter(u => u.role !== "captain");
@@ -1894,6 +1891,13 @@ function openLockScreen() {
       }
     });
   });
+}
+
+function openLockScreen() {
+  document.getElementById("loginUsername").value = "";
+  document.getElementById("loginPassword").value = "";
+  document.getElementById("loginError").textContent = "";
+  renderLockAccounts();
   document.getElementById("lockScreen").classList.add("open");
   setTimeout(() => document.getElementById("loginUsername").focus(), 50);
 }
@@ -3338,10 +3342,20 @@ function renderShifts() {
         <td>${money(ss.visaSales)}</td>
         <td>${money(ss.expensesTotal)}</td>
         <td style="font-weight:800;color:${!canSeeExpected?'var(--ink-3)':(diff===null?'var(--ink-3)':(diff<0?'var(--red)':'var(--green)'))}">${!canSeeExpected?'🔒':(diff===null?'—':money(diff))}</td>
-        <td>${canSeeExpected ? `<div style="display:flex;gap:4px;flex-wrap:wrap;"><button class="btn btn-ghost btn-sm view-sh-orders-btn" data-id="${s.id}">📋 فواتير الشفت</button><button class="btn btn-ghost btn-sm print-z-btn" data-id="${s.id}">👁️ عرض Z-Report</button>${currentUser && currentUser.role === "owner" ? `<button class="btn btn-ghost btn-sm toggle-sh-type-btn" data-id="${s.id}" style="border:1px solid var(--border);">🔄 تبديل النوع</button>` : ""}</div>` : `<span style="font-size:11.5px;color:var(--ink-3);">للإدارة فقط</span>`}</td>
+        <td>${canSeeExpected ? `<div style="display:flex;gap:4px;flex-wrap:wrap;"><button class="btn btn-ghost btn-sm view-sh-orders-btn" data-id="${s.id}">📋 فواتير الشفت</button><button class="btn btn-ghost btn-sm print-z-btn" data-id="${s.id}">👁️ عرض Z-Report</button>${currentUser && currentUser.role === "owner" ? `<button class="btn btn-ghost btn-sm toggle-sh-type-btn" data-id="${s.id}" style="border:1px solid var(--border);">🔄 تبديل النوع</button><button class="btn btn-ghost btn-sm push-sh-sheet-btn" data-id="${s.id}" style="border:1px solid var(--accent);color:var(--accent);">📤 إرسال للشيت</button>` : ""}</div>` : `<span style="font-size:11.5px;color:var(--ink-3);">للإدارة فقط</span>`}</td>
       </tr>
     `;
   }).join("");
+  hBody.querySelectorAll(".push-sh-sheet-btn").forEach(b => {
+    b.addEventListener("click", () => {
+      const sh = state.shifts.find(x => x.id === Number(b.dataset.id));
+      if (!sh) return;
+      if (typeof pushShiftToAccountingSheet === "function") {
+        toast("جاري إرسال الشفت لشيت الحسابات...", "ok");
+        pushShiftToAccountingSheet(sh);
+      }
+    });
+  });
   hBody.querySelectorAll(".print-z-btn").forEach(b => {
     b.addEventListener("click", () => {
       const sh = state.shifts.find(x => x.id === Number(b.dataset.id));
@@ -4641,6 +4655,8 @@ async function initCloudSync() {
                 if (vid === "reports") renderReports();
                 if (vid === "menu") renderMenuManager();
               }
+              const lkEl = document.getElementById("lockOverlay") || document.getElementById("lockScreen");
+              if (lkEl && lkEl.classList.contains("open")) renderLockAccounts();
               cloudApplyingRemote = false;
             }
           } catch (err) { cloudApplyingRemote = false; }
