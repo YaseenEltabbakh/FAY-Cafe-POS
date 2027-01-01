@@ -2164,7 +2164,7 @@ function openLogin() {
   document.getElementById("lPass").value = "";
   document.getElementById("lErr").textContent = "";
   const caps = state.users.filter(u=>u.role==="captain");
-  const admins = state.users.filter(u=>u.role==="owner"||u.role==="manager");
+  const admins = state.users.filter(u=>u.role!=="captain");
   document.getElementById("lQuick").innerHTML =
     caps.map(u=>`<button class="quick-chip" data-q="1" data-u="${esc(u.username)}" data-p="${esc(u.password)}">${esc(u.name)}</button>`).join("") +
     admins.map(u=>`<button class="quick-chip" data-q="0" data-u="${esc(u.username)}">🔒 ${esc(u.name)}</button>`).join("");

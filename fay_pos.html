@@ -1871,15 +1871,15 @@ function openLockScreen() {
   document.getElementById("loginError").textContent = "";
   const demo = document.getElementById("demoAccounts");
   const captains = state.users.filter(u => u.role === "captain");
-  const admins = state.users.filter(u => u.role === "owner" || u.role === "manager");
+  const admins = state.users.filter(u => u.role !== "captain");
   demo.innerHTML =
     `<div style="width:100%;font-size:11px;color:#c4e2e1;margin-bottom:2px;">دخول سريع للكباتن:</div>` +
     captains.map(u =>
-      `<button class="demo-pin-btn" data-mode="quick" data-u="${esc(u.username)}" data-p="${esc(u.password)}">${esc(u.name)} (${ROLES[u.role].label})</button>`
+      `<button class="demo-pin-btn" data-mode="quick" data-u="${esc(u.username)}" data-p="${esc(u.password)}">${esc(u.name)} (${(ROLES[u.role] && ROLES[u.role].label) || u.role})</button>`
     ).join("") +
     `<div style="width:100%;font-size:11px;color:#c4e2e1;margin:6px 0 2px;">الإدارة (يتطلب كلمة المرور):</div>` +
     admins.map(u =>
-      `<button class="demo-pin-btn" data-mode="pw" data-u="${esc(u.username)}">🔒 ${esc(u.name)} (${ROLES[u.role].label})</button>`
+      `<button class="demo-pin-btn" data-mode="pw" data-u="${esc(u.username)}">🔒 ${esc(u.name)} (${(ROLES[u.role] && ROLES[u.role].label) || u.role})</button>`
     ).join("");
   demo.querySelectorAll(".demo-pin-btn").forEach(b => {
     b.addEventListener("click", () => {
@@ -4338,7 +4338,7 @@ function renderSettings() {
     <tr>
       <td style="font-weight:700;">${esc(u.name)}</td>
       <td><code>${esc(u.username || "")}</code></td>
-      <td><span class="pill pill-amber">${ROLES[u.role].label}</span></td>
+      <td><span class="pill pill-amber">${(ROLES[u.role] && ROLES[u.role].label) || u.role}</span></td>
       <td style="display:flex;gap:4px;">
         <button class="mini-btn edit-user-btn" data-id="${u.id}">تعديل</button>
         ${u.id !== currentUser.id ? `<button class="mini-btn danger del-user-btn" data-id="${u.id}">حذف</button>` : ""}
