@@ -4837,6 +4837,7 @@ function pushShiftToAccountingSheet(shift) {
     const payload = {
       date: dateStr,
       shiftType: shift.type,
+      openedBy: shift.openedBy || "",
       cashSales: Math.round(st.cashSales * 100) / 100,
       visaSales: Math.round(st.visaSales * 100) / 100,
       expensesTotal: Math.round(st.expensesTotal * 100) / 100,
