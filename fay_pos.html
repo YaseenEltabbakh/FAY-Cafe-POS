@@ -757,6 +757,21 @@ table.data-table tr:hover td { background: #f0f7f7; }
   font-size: 12.5px;
   margin-bottom: 12px;
 }
+
+/* QR Bill Requests */
+.bill-req-stack{position:fixed;bottom:18px;left:18px;z-index:9500;display:flex;flex-direction:column;gap:10px;max-width:340px;width:calc(100vw - 36px);}
+.bill-req-card{background:#022c22;color:#fff;border:2px solid #c8a24a;border-radius:14px;padding:12px 14px;box-shadow:0 12px 28px rgba(0,0,0,.32);font-family:inherit;animation:billPop .22s ease-out;}
+@keyframes billPop{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+.bill-req-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px;}
+.bill-req-title{font-size:14.5px;font-weight:900;color:#fcd34d;}
+.bill-req-meta{font-size:12.5px;line-height:1.55;color:#e6f4f1;}
+.bill-req-note{font-size:11.5px;color:#fde68a;margin-top:3px;}
+.bill-req-actions{display:flex;gap:8px;margin-top:9px;}
+.bill-req-actions button{flex:1;border:none;border-radius:9px;padding:7px 10px;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;}
+.bill-req-open{background:#c8a24a;color:#022c22;}
+.bill-req-done{background:rgba(255,255,255,.16);color:#fff;}
+.table-card.has-bill-req{border-color:#c8a24a !important;box-shadow:0 0 0 3px rgba(200,162,74,.38) !important;}
+.bill-req-tag{display:inline-block;margin-top:4px;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:800;}
 </style>
 </head>
 <body>
@@ -872,6 +887,7 @@ table.data-table tr:hover td { background: #f0f7f7; }
           <span class="legend-item"><span class="dot dot-open"></span> مفتوحة (أوردر شغال)</span>
           <span class="legend-item"><span class="dot dot-check"></span> شيك مطبوع (انتظار حساب)</span>
           <span class="legend-item"><span class="dot dot-take"></span> تيك أواي</span>
+          <a href="qr_tables.html" target="_blank" class="btn btn-sm btn-ghost" style="text-decoration:none;margin-right:6px;">🖨️ QR الترابيزات</a>
         </div>
       </div>
 
@@ -1446,7 +1462,7 @@ table.data-table tr:hover td { background: #f0f7f7; }
 <div class="toasts" id="toasts"></div>
 
 <script>
-const DEFAULT_MENU = [{"id": 1, "category": "Hot Drinks (مشروبات ساخنة)", "name": "شاي", "oldPrice": 40.0, "price": 40.0, "note": ""}, {"id": 2, "category": "Hot Drinks (مشروبات ساخنة)", "name": "شاي حليب", "oldPrice": 60.0, "price": 60.0, "note": ""}, {"id": 3, "category": "Hot Drinks (مشروبات ساخنة)", "name": "زردة", "oldPrice": 50.0, "price": 50.0, "note": ""}, {"id": 4, "category": "Hot Drinks (مشروبات ساخنة)", "name": "اعشاب", "oldPrice": 50.0, "price": 50.0, "note": "", "variants": ["ينسون", "نعناع", "كركديه", "جنزبيل", "قرفة"]}, {"id": 5, "category": "Hot Drinks (مشروبات ساخنة)", "name": "هوت سيدار", "oldPrice": 70.0, "price": 70.0, "note": ""}, {"id": 6, "category": "Hot Drinks (مشروبات ساخنة)", "name": "شاي اخضر", "oldPrice": 50.0, "price": 50.0, "note": ""}, {"id": 7, "category": "Hot Drinks (مشروبات ساخنة)", "name": "فيتامين سي", "oldPrice": 70.0, "price": 70.0, "note": ""}, {"id": 8, "category": "Hot Drinks (مشروبات ساخنة)", "name": "هوت شوكليت", "oldPrice": 75.0, "price": 75.0, "note": ""}, {"id": 9, "category": "Hot Drinks (مشروبات ساخنة)", "name": "سحلب", "oldPrice": 70.0, "price": 70.0, "note": ""}, {"id": 10, "category": "Hot Drinks (مشروبات ساخنة)", "name": "سحلب نوتيلا", "oldPrice": 80.0, "price": 80.0, "note": ""}, {"id": 11, "category": "Coffee (قهوة)", "name": "قهوة تركي", "oldPrice": 45.0, "price": 45.0, "note": ""}, {"id": 12, "category": "Coffee (قهوة)", "name": "محوج", "oldPrice": 55.0, "price": 55.0, "note": ""}, {"id": 13, "category": "Coffee (قهوة)", "name": "قهوة فرنساوي", "oldPrice": 65.0, "price": 65.0, "note": ""}, {"id": 14, "category": "Coffee (قهوة)", "name": "قهوة بندق", "oldPrice": 70.0, "price": 70.0, "note": ""}, {"id": 15, "category": "Coffee (قهوة)", "name": "قهوة نوتيلا", "oldPrice": 75.0, "price": 75.0, "note": ""}, {"id": 16, "category": "Coffee (قهوة)", "name": "نسكافيه بحليب", "oldPrice": 65.0, "price": 65.0, "note": ""}, {"id": 17, "category": "Soft Drinks (مشروبات غازية)", "name": "كانز", "oldPrice": 50.0, "price": 50.0, "note": "صنف جاهز", "variants": ["بيبسي", "بيبسي دايت", "سفن", "سفن دايت"]}, {"id": 18, "category": "Soft Drinks (مشروبات غازية)", "name": "جولد", "oldPrice": 60.0, "price": 60.0, "note": "صنف جاهز"}, {"id": 19, "category": "Soft Drinks (مشروبات غازية)", "name": "بيريل", "oldPrice": 65.0, "price": 70.0, "note": "صنف جاهز"}, {"id": 20, "category": "Soft Drinks (مشروبات غازية)", "name": "فيوري", "oldPrice": 65.0, "price": 65.0, "note": "صنف جاهز"}, {"id": 21, "category": "Soft Drinks (مشروبات غازية)", "name": "تويست", "oldPrice": 55.0, "price": 55.0, "note": "صنف جاهز"}, {"id": 22, "category": "Soft Drinks (مشروبات غازية)", "name": "ريدبول", "oldPrice": 120.0, "price": 120.0, "note": "صنف جاهز"}, {"id": 23, "category": "Soft Drinks (مشروبات غازية)", "name": "مياه", "oldPrice": 17.0, "price": 17.0, "note": "صنف جاهز"}, {"id": 24, "category": "Espresso (اسبريسو)", "name": "إسبريسو سنجل", "oldPrice": 55.0, "price": 55.0, "note": ""}, {"id": 25, "category": "Espresso (اسبريسو)", "name": "إسبريسو دبل", "oldPrice": 70.0, "price": 70.0, "note": "فرق الدبل عن السنجل 15 ج فقط"}, {"id": 26, "category": "Espresso (اسبريسو)", "name": "ماكياتو سنجل", "oldPrice": 60.0, "price": 60.0, "note": ""}, {"id": 27, "category": "Espresso (اسبريسو)", "name": "ماكياتو دبل", "oldPrice": 75.0, "price": 75.0, "note": "فرق الدبل عن السنجل 15 ج فقط"}, {"id": 28, "category": "Espresso (اسبريسو)", "name": "أفوجاتو", "oldPrice": 75.0, "price": 75.0, "note": ""}, {"id": 29, "category": "Espresso (اسبريسو)", "name": "لاتيه", "oldPrice": 80.0, "price": 80.0, "note": ""}, {"id": 30, "category": "Espresso (اسبريسو)", "name": "اسبانش لاتيه", "oldPrice": 110.0, "price": 110.0, "note": ""}, {"id": 31, "category": "Espresso (اسبريسو)", "name": "موكا", "oldPrice": 90.0, "price": 100.0, "note": ""}, {"id": 32, "category": "Espresso (اسبريسو)", "name": "كورتو", "oldPrice": 80.0, "price": 85.0, "note": ""}, {"id": 33, "category": "Espresso (اسبريسو)", "name": "كابيتشينو", "oldPrice": 85.0, "price": 85.0, "note": ""}, {"id": 34, "category": "Espresso (اسبريسو)", "name": "فلات وايت", "oldPrice": 90.0, "price": 95.0, "note": ""}, {"id": 35, "category": "Espresso (اسبريسو)", "name": "امريكان كوفي", "oldPrice": 70.0, "price": 70.0, "note": ""}, {"id": 36, "category": "Milk Shake (ميلك شيك)", "name": "ميلك شيك فانيليا", "price": 90.0, "takeawayPrice": 0}, {"id": 94, "category": "Milk Shake (ميلك شيك)", "name": "ميلك شيك تشوكليت", "price": 90.0, "takeawayPrice": 0}, {"id": 95, "category": "Milk Shake (ميلك شيك)", "name": "ميلك شيك فراولة", "price": 90.0, "takeawayPrice": 0}, {"id": 96, "category": "Milk Shake (ميلك شيك)", "name": "ميلك شيك مانجو", "price": 90.0, "takeawayPrice": 0}, {"id": 37, "category": "Milk Shake (ميلك شيك)", "name": "ميلك شيك كراميل", "oldPrice": 90.0, "price": 90.0, "note": ""}, {"id": 38, "category": "Milk Shake (ميلك شيك)", "name": "ميلك شيك ميكس بيري", "oldPrice": 95.0, "price": 90.0, "note": "انخفض 5 ج عن القديم"}, {"id": 39, "category": "Milk Shake (ميلك شيك)", "name": "ميلك شيك اوريو", "oldPrice": 100.0, "price": 100.0, "note": ""}, {"id": 40, "category": "Milk Shake (ميلك شيك)", "name": "ميلك شيك نوتيلا", "oldPrice": 100.0, "price": 100.0, "note": ""}, {"id": 41, "category": "Milk Shake (ميلك شيك)", "name": "ميلك شيك لوتس", "oldPrice": 100.0, "price": 100.0, "note": ""}, {"id": 42, "category": "Fresh Juice (عصائر فريش)", "name": "مانجو", "oldPrice": 80.0, "price": 85.0, "note": ""}, {"id": 43, "category": "Fresh Juice (عصائر فريش)", "name": "فراولة", "oldPrice": 75.0, "price": 80.0, "note": ""}, {"id": 44, "category": "Fresh Juice (عصائر فريش)", "name": "جوافة", "oldPrice": 75.0, "price": 80.0, "note": ""}, {"id": 45, "category": "Fresh Juice (عصائر فريش)", "name": "برتقال", "oldPrice": 70.0, "price": 75.0, "note": ""}, {"id": 46, "category": "Fresh Juice (عصائر فريش)", "name": "يوسفي", "oldPrice": 70.0, "price": 75.0, "note": ""}, {"id": 47, "category": "Fresh Juice (عصائر فريش)", "name": "رمان", "oldPrice": 75.0, "price": 80.0, "note": ""}, {"id": 48, "category": "Fresh Juice (عصائر فريش)", "name": "بلح", "oldPrice": 90.0, "price": 90.0, "note": ""}, {"id": 49, "category": "Fresh Juice (عصائر فريش)", "name": "بطيخ", "oldPrice": 75.0, "price": 85.0, "note": ""}, {"id": 50, "category": "Fresh Juice (عصائر فريش)", "name": "ليمون", "oldPrice": 70.0, "price": 70.0, "note": ""}, {"id": 51, "category": "Fresh Juice (عصائر فريش)", "name": "ليمون نعناع", "oldPrice": 80.0, "price": 80.0, "note": ""}, {"id": 52, "category": "Smoothie (سموذي)", "name": "سموذي بلو بيري", "oldPrice": 90.0, "price": 95.0, "note": ""}, {"id": 53, "category": "Smoothie (سموذي)", "name": "سموذي ميكس بيري", "oldPrice": 90.0, "price": 95.0, "note": ""}, {"id": 54, "category": "Smoothie (سموذي)", "name": "سموذي خوخ", "oldPrice": 90.0, "price": 95.0, "note": ""}, {"id": 55, "category": "Smoothie (سموذي)", "name": "سموذي يوسفي", "oldPrice": 90.0, "price": 95.0, "note": ""}, {"id": 56, "category": "Smoothie (سموذي)", "name": "سموذي باشون", "oldPrice": 100.0, "price": 110.0, "note": ""}, {"id": 57, "category": "Smoothie (سموذي)", "name": "سموذي مانجو", "oldPrice": 100.0, "price": 95.0, "note": "انخفض 5 ج عن القديم"}, {"id": 58, "category": "Smoothie (سموذي)", "name": "سموذي ليمون نعناع", "oldPrice": 85.0, "price": 85.0, "note": ""}, {"id": 59, "category": "Smoothie (سموذي)", "name": "سموذي كولا", "oldPrice": 90.0, "price": 95.0, "note": ""}, {"id": 60, "category": "Dessert (حلويات)", "name": "مولتن كيك", "oldPrice": 95.0, "price": 95.0, "note": ""}, {"id": 61, "category": "Dessert (حلويات)", "name": "براونيز", "oldPrice": 85.0, "price": 85.0, "note": ""}, {"id": 62, "category": "Dessert (حلويات)", "name": "تشيز كيك", "oldPrice": 90.0, "price": 90.0, "note": ""}, {"id": 63, "category": "Dessert (حلويات)", "name": "وافل نوتيلا", "oldPrice": 90.0, "price": 90.0, "note": ""}, {"id": 64, "category": "Dessert (حلويات)", "name": "وافل لوتس", "oldPrice": 90.0, "price": 90.0, "note": ""}, {"id": 65, "category": "Dessert (حلويات)", "name": "وافل ميكس", "oldPrice": 100.0, "price": 100.0, "note": ""}, {"id": 66, "category": "Dessert (حلويات)", "name": "أيس كريم", "oldPrice": 60.0, "price": 60.0, "note": ""}, {"id": 67, "category": "Iced Way (مشروبات باردة)", "name": "أيس كابتشينو", "oldPrice": 100.0, "price": 100.0, "note": ""}, {"id": 68, "category": "Iced Way (مشروبات باردة)", "name": "أيس لاتيه", "oldPrice": 90.0, "price": 100.0, "note": "انتبه: السعر اتبدّل مع أيس لاتيه كراميل في المعدّل!"}, {"id": 69, "category": "Iced Way (مشروبات باردة)", "name": "أيس لاتيه كراميل", "oldPrice": 100.0, "price": 90.0, "note": "انتبه: أرخص من أيس لاتيه العادي — غالباً خطأ مطبعي!"}, {"id": 70, "category": "Iced Way (مشروبات باردة)", "name": "اسبانش لاتيه", "oldPrice": 110.0, "price": 120.0, "note": ""}, {"id": 71, "category": "Iced Way (مشروبات باردة)", "name": "أيس نسكافيه", "oldPrice": 90.0, "price": 90.0, "note": ""}, {"id": 72, "category": "Iced Way (مشروبات باردة)", "name": "أيس شوكليت", "oldPrice": 100.0, "price": 110.0, "note": ""}, {"id": 73, "category": "Iced Way (مشروبات باردة)", "name": "أيس موكا", "oldPrice": 100.0, "price": 110.0, "note": ""}, {"id": 74, "category": "Iced Way (مشروبات باردة)", "name": "أيس فلات وايت", "oldPrice": 0.0, "price": 120.0, "note": "صنف جديد غير موجود في المنيو القديم"}, {"id": 75, "category": "Iced Way (مشروبات باردة)", "name": "فرابيه", "oldPrice": 90.0, "price": 80.0, "note": "انخفض 10 ج عن القديم"}, {"id": 76, "category": "Iced Way (مشروبات باردة)", "name": "فرابتشينو", "oldPrice": 110.0, "price": 100.0, "note": "انخفض 10 ج عن القديم"}, {"id": 77, "category": "Iced Way (مشروبات باردة)", "name": "ايس امريكانو", "oldPrice": 80.0, "price": 80.0, "note": ""}, {"id": 78, "category": "Iced Way (مشروبات باردة)", "name": "ايس تي", "oldPrice": 75.0, "price": 75.0, "note": ""}, {"id": 79, "category": "Soft Cocktail (سوفت كوكتيل)", "name": "صن شاين", "oldPrice": 85.0, "price": 85.0, "note": ""}, {"id": 80, "category": "Soft Cocktail (سوفت كوكتيل)", "name": "شيري كولا", "oldPrice": 85.0, "price": 85.0, "note": ""}, {"id": 81, "category": "Soft Cocktail (سوفت كوكتيل)", "name": "بلو كارساو", "oldPrice": 85.0, "price": 95.0, "note": ""}, {"id": 82, "category": "Soft Cocktail (سوفت كوكتيل)", "name": "موهيتو", "oldPrice": 90.0, "price": 90.0, "note": ""}, {"id": 83, "category": "Soft Cocktail (سوفت كوكتيل)", "name": "موهيتو فليفر", "oldPrice": 100.0, "price": 110.0, "note": ""}, {"id": 84, "category": "Soft Cocktail (سوفت كوكتيل)", "name": "بينا كولادا", "oldPrice": 110.0, "price": 110.0, "note": ""}, {"id": 85, "category": "Soft Cocktail (سوفت كوكتيل)", "name": "بينك ليمون", "oldPrice": 90.0, "price": 90.0, "note": ""}, {"id": 86, "category": "Extras (إضافات)", "name": "إسبريسو", "oldPrice": 25.0, "price": 25.0, "note": ""}, {"id": 87, "category": "Extras (إضافات)", "name": "حليب", "oldPrice": 15.0, "price": 15.0, "note": ""}, {"id": 88, "category": "Extras (إضافات)", "name": "فليفر", "oldPrice": 15.0, "price": 15.0, "note": ""}, {"id": 89, "category": "Extras (إضافات)", "name": "توبينج", "oldPrice": 20.0, "price": 20.0, "note": ""}, {"id": 90, "category": "Extras (إضافات)", "name": "صوص", "oldPrice": 20.0, "price": 20.0, "note": ""}, {"id": 91, "category": "Extras (إضافات)", "name": "ايس كريم", "oldPrice": 15.0, "price": 15.0, "note": ""}, {"id": 92, "category": "Extras (إضافات)", "name": "عسل", "oldPrice": 15.0, "price": 15.0, "note": ""}, {"id": 93, "category": "Extras (إضافات)", "name": "مكسرات", "oldPrice": 25.0, "price": 25.0, "note": ""}];
+const DEFAULT_MENU = [{"id": 1, "category": "Hot Drinks (مشروبات ساخنة)", "name": "شاي", "oldPrice": 40.0, "price": 40.0, "note": ""}, {"id": 2, "category": "Hot Drinks (مشروبات ساخنة)", "name": "شاي حليب", "oldPrice": 60.0, "price": 60.0, "note": ""}, {"id": 3, "category": "Hot Drinks (مشروبات ساخنة)", "name": "زردة", "oldPrice": 50.0, "price": 50.0, "note": ""}, {"id": 4, "category": "Hot Drinks (مشروبات ساخنة)", "name": "اعشاب", "oldPrice": 50.0, "price": 50.0, "note": "", "variants": ["ينسون", "نعناع", "كركديه", "جنزبيل", "قرفة"]}, {"id": 5, "category": "Hot Drinks (مشروبات ساخنة)", "name": "هوت سيدار", "oldPrice": 70.0, "price": 70.0, "note": ""}, {"id": 6, "category": "Hot Drinks (مشروبات ساخنة)", "name": "شاي اخضر", "oldPrice": 50.0, "price": 50.0, "note": ""}, {"id": 7, "category": "Hot Drinks (مشروبات ساخنة)", "name": "فيتامين سي", "oldPrice": 70.0, "price": 70.0, "note": ""}, {"id": 8, "category": "Hot Drinks (مشروبات ساخنة)", "name": "هوت شوكليت", "oldPrice": 75.0, "price": 75.0, "note": ""}, {"id": 9, "category": "Hot Drinks (مشروبات ساخنة)", "name": "سحلب", "oldPrice": 70.0, "price": 70.0, "note": ""}, {"id": 10, "category": "Hot Drinks (مشروبات ساخنة)", "name": "سحلب نوتيلا", "oldPrice": 80.0, "price": 80.0, "note": ""}, {"id": 11, "category": "Coffee (قهوة)", "name": "قهوة تركي", "oldPrice": 45.0, "price": 45.0, "note": ""}, {"id": 12, "category": "Coffee (قهوة)", "name": "محوج", "oldPrice": 55.0, "price": 55.0, "note": ""}, {"id": 13, "category": "Coffee (قهوة)", "name": "قهوة فرنساوي", "oldPrice": 65.0, "price": 65.0, "note": ""}, {"id": 14, "category": "Coffee (قهوة)", "name": "قهوة بندق", "oldPrice": 70.0, "price": 70.0, "note": ""}, {"id": 15, "category": "Coffee (قهوة)", "name": "قهوة نوتيلا", "oldPrice": 75.0, "price": 75.0, "note": ""}, {"id": 16, "category": "Coffee (قهوة)", "name": "نسكافيه بحليب", "oldPrice": 65.0, "price": 65.0, "note": ""}, {"id": 17, "category": "Soft Drinks (مشروبات غازية)", "name": "كانز", "oldPrice": 50.0, "price": 50.0, "note": "صنف جاهز", "variants": ["بيبسي", "بيبسي دايت", "سفن", "سفن دايت"]}, {"id": 18, "category": "Soft Drinks (مشروبات غازية)", "name": "جولد", "oldPrice": 60.0, "price": 60.0, "note": "صنف جاهز"}, {"id": 19, "category": "Soft Drinks (مشروبات غازية)", "name": "بيريل", "oldPrice": 65.0, "price": 70.0, "note": "صنف جاهز"}, {"id": 20, "category": "Soft Drinks (مشروبات غازية)", "name": "فيوري", "oldPrice": 65.0, "price": 65.0, "note": "صنف جاهز"}, {"id": 21, "category": "Soft Drinks (مشروبات غازية)", "name": "تويست", "oldPrice": 55.0, "price": 55.0, "note": "صنف جاهز"}, {"id": 22, "category": "Soft Drinks (مشروبات غازية)", "name": "ريدبول", "oldPrice": 120.0, "price": 120.0, "note": "صنف جاهز"}, {"id": 23, "category": "Soft Drinks (مشروبات غازية)", "name": "مياه", "oldPrice": 17.0, "price": 17.0, "note": "صنف جاهز"}, {"id": 24, "category": "Espresso (اسبريسو)", "name": "إسبريسو سنجل", "oldPrice": 55.0, "price": 55.0, "note": ""}, {"id": 25, "category": "Espresso (اسبريسو)", "name": "إسبريسو دبل", "oldPrice": 70.0, "price": 70.0, "note": "فرق الدبل عن السنجل 15 ج فقط"}, {"id": 26, "category": "Espresso (اسبريسو)", "name": "ماكياتو سنجل", "oldPrice": 60.0, "price": 60.0, "note": ""}, {"id": 27, "category": "Espresso (اسبريسو)", "name": "ماكياتو دبل", "oldPrice": 75.0, "price": 75.0, "note": "فرق الدبل عن السنجل 15 ج فقط"}, {"id": 28, "category": "Espresso (اسبريسو)", "name": "أفوجاتو", "oldPrice": 75.0, "price": 75.0, "note": ""}, {"id": 29, "category": "Espresso (اسبريسو)", "name": "لاتيه", "oldPrice": 80.0, "price": 80.0, "note": ""}, {"id": 30, "category": "Espresso (اسبريسو)", "name": "اسبانش لاتيه", "oldPrice": 110.0, "price": 110.0, "note": ""}, {"id": 31, "category": "Espresso (اسبريسو)", "name": "موكا", "oldPrice": 90.0, "price": 100.0, "note": ""}, {"id": 32, "category": "Espresso (اسبريسو)", "name": "كورتو", "oldPrice": 80.0, "price": 85.0, "note": ""}, {"id": 33, "category": "Espresso (اسبريسو)", "name": "كابيتشينو", "oldPrice": 85.0, "price": 85.0, "note": ""}, {"id": 34, "category": "Espresso (اسبريسو)", "name": "فلات وايت", "oldPrice": 90.0, "price": 95.0, "note": ""}, {"id": 35, "category": "Espresso (اسبريسو)", "name": "امريكان كوفي", "oldPrice": 70.0, "price": 70.0, "note": ""}, {"id": 36, "category": "Milk Shake (ميلك شيك)", "name": "ميلك شيك فانيليا", "price": 90.0, "takeawayPrice": 0}, {"id": 94, "category": "Milk Shake (ميلك شيك)", "name": "ميلك شيك تشوكليت", "price": 90.0, "takeawayPrice": 0}, {"id": 95, "category": "Milk Shake (ميلك شيك)", "name": "ميلك شيك فراولة", "price": 90.0, "takeawayPrice": 0}, {"id": 96, "category": "Milk Shake (ميلك شيك)", "name": "ميلك شيك مانجو", "price": 90.0, "takeawayPrice": 0}, {"id": 37, "category": "Milk Shake (ميلك شيك)", "name": "ميلك شيك كراميل", "oldPrice": 90.0, "price": 90.0, "note": ""}, {"id": 38, "category": "Milk Shake (ميلك شيك)", "name": "ميلك شيك ميكس بيري", "oldPrice": 95.0, "price": 90.0, "note": "انخفض 5 ج عن القديم"}, {"id": 39, "category": "Milk Shake (ميلك شيك)", "name": "ميلك شيك اوريو", "oldPrice": 100.0, "price": 100.0, "note": ""}, {"id": 40, "category": "Milk Shake (ميلك شيك)", "name": "ميلك شيك نوتيلا", "oldPrice": 100.0, "price": 100.0, "note": ""}, {"id": 41, "category": "Milk Shake (ميلك شيك)", "name": "ميلك شيك لوتس", "oldPrice": 100.0, "price": 100.0, "note": ""}, {"id": 42, "category": "Fresh Juice (عصائر فريش)", "name": "مانجو", "oldPrice": 80.0, "price": 85.0, "note": ""}, {"id": 43, "category": "Fresh Juice (عصائر فريش)", "name": "فراولة", "oldPrice": 75.0, "price": 80.0, "note": ""}, {"id": 44, "category": "Fresh Juice (عصائر فريش)", "name": "جوافة", "oldPrice": 75.0, "price": 80.0, "note": ""}, {"id": 45, "category": "Fresh Juice (عصائر فريش)", "name": "برتقال", "oldPrice": 70.0, "price": 75.0, "note": ""}, {"id": 46, "category": "Fresh Juice (عصائر فريش)", "name": "يوسفي", "oldPrice": 70.0, "price": 75.0, "note": ""}, {"id": 47, "category": "Fresh Juice (عصائر فريش)", "name": "رمان", "oldPrice": 75.0, "price": 80.0, "note": ""}, {"id": 48, "category": "Fresh Juice (عصائر فريش)", "name": "بلح", "oldPrice": 90.0, "price": 90.0, "note": ""}, {"id": 49, "category": "Fresh Juice (عصائر فريش)", "name": "بطيخ", "oldPrice": 75.0, "price": 85.0, "note": ""}, {"id": 50, "category": "Fresh Juice (عصائر فريش)", "name": "ليمون", "oldPrice": 70.0, "price": 70.0, "note": ""}, {"id": 51, "category": "Fresh Juice (عصائر فريش)", "name": "ليمون نعناع", "oldPrice": 80.0, "price": 80.0, "note": ""}, {"id": 52, "category": "Smoothie (سموذي)", "name": "سموذي بلو بيري", "oldPrice": 90.0, "price": 95.0, "note": ""}, {"id": 53, "category": "Smoothie (سموذي)", "name": "سموذي ميكس بيري", "oldPrice": 90.0, "price": 95.0, "note": ""}, {"id": 54, "category": "Smoothie (سموذي)", "name": "سموذي خوخ", "oldPrice": 90.0, "price": 95.0, "note": ""}, {"id": 55, "category": "Smoothie (سموذي)", "name": "سموذي يوسفي", "oldPrice": 90.0, "price": 95.0, "note": ""}, {"id": 56, "category": "Smoothie (سموذي)", "name": "سموذي باشون", "oldPrice": 100.0, "price": 110.0, "note": ""}, {"id": 57, "category": "Smoothie (سموذي)", "name": "سموذي مانجو", "oldPrice": 100.0, "price": 95.0, "note": "انخفض 5 ج عن القديم"}, {"id": 58, "category": "Smoothie (سموذي)", "name": "سموذي ليمون نعناع", "oldPrice": 85.0, "price": 85.0, "note": ""}, {"id": 59, "category": "Smoothie (سموذي)", "name": "سموذي كولا", "oldPrice": 90.0, "price": 95.0, "note": ""}, {"id": 60, "category": "Dessert (حلويات)", "name": "مولتن كيك", "oldPrice": 95.0, "price": 95.0, "note": ""}, {"id": 61, "category": "Dessert (حلويات)", "name": "براونيز", "oldPrice": 85.0, "price": 85.0, "note": ""}, {"id": 62, "category": "Dessert (حلويات)", "name": "تشيز كيك", "oldPrice": 90.0, "price": 90.0, "note": ""}, {"id": 63, "category": "Dessert (حلويات)", "name": "وافل نوتيلا", "oldPrice": 90.0, "price": 90.0, "note": ""}, {"id": 64, "category": "Dessert (حلويات)", "name": "وافل لوتس", "oldPrice": 90.0, "price": 90.0, "note": ""}, {"id": 65, "category": "Dessert (حلويات)", "name": "وافل ميكس", "oldPrice": 100.0, "price": 100.0, "note": ""}, {"id": 66, "category": "Dessert (حلويات)", "name": "أيس كريم", "oldPrice": 60.0, "price": 60.0, "note": ""}, {"id": 67, "category": "Iced Way (مشروبات باردة)", "name": "أيس كابتشينو", "oldPrice": 100.0, "price": 100.0, "note": ""}, {"id": 68, "category": "Iced Way (مشروبات باردة)", "name": "أيس لاتيه", "oldPrice": 90.0, "price": 90.0, "note": "انتبه: السعر اتبدّل مع أيس لاتيه كراميل في المعدّل!"}, {"id": 69, "category": "Iced Way (مشروبات باردة)", "name": "أيس لاتيه كراميل", "oldPrice": 100.0, "price": 100.0, "note": "انتبه: أرخص من أيس لاتيه العادي — غالباً خطأ مطبعي!"}, {"id": 70, "category": "Iced Way (مشروبات باردة)", "name": "اسبانش لاتيه", "oldPrice": 110.0, "price": 110.0, "note": ""}, {"id": 71, "category": "Iced Way (مشروبات باردة)", "name": "أيس نسكافيه", "oldPrice": 90.0, "price": 90.0, "note": ""}, {"id": 72, "category": "Iced Way (مشروبات باردة)", "name": "أيس شوكليت", "oldPrice": 100.0, "price": 100.0, "note": ""}, {"id": 73, "category": "Iced Way (مشروبات باردة)", "name": "أيس موكا", "oldPrice": 100.0, "price": 100.0, "note": ""}, {"id": 74, "category": "Iced Way (مشروبات باردة)", "name": "أيس فلات وايت", "oldPrice": 0.0, "price": 120.0, "note": "صنف جديد غير موجود في المنيو القديم"}, {"id": 75, "category": "Iced Way (مشروبات باردة)", "name": "فرابيه", "oldPrice": 90.0, "price": 90.0, "note": "انخفض 10 ج عن القديم"}, {"id": 76, "category": "Iced Way (مشروبات باردة)", "name": "فرابتشينو", "oldPrice": 110.0, "price": 110.0, "note": "انخفض 10 ج عن القديم"}, {"id": 77, "category": "Iced Way (مشروبات باردة)", "name": "ايس امريكانو", "oldPrice": 80.0, "price": 80.0, "note": ""}, {"id": 78, "category": "Iced Way (مشروبات باردة)", "name": "ايس تي", "oldPrice": 75.0, "price": 75.0, "note": ""}, {"id": 79, "category": "Soft Cocktail (سوفت كوكتيل)", "name": "صن شاين", "oldPrice": 85.0, "price": 85.0, "note": ""}, {"id": 80, "category": "Soft Cocktail (سوفت كوكتيل)", "name": "شيري كولا", "oldPrice": 85.0, "price": 85.0, "note": ""}, {"id": 81, "category": "Soft Cocktail (سوفت كوكتيل)", "name": "بلو كارساو", "oldPrice": 85.0, "price": 95.0, "note": ""}, {"id": 82, "category": "Soft Cocktail (سوفت كوكتيل)", "name": "موهيتو", "oldPrice": 90.0, "price": 90.0, "note": ""}, {"id": 83, "category": "Soft Cocktail (سوفت كوكتيل)", "name": "موهيتو فليفر", "oldPrice": 100.0, "price": 110.0, "note": ""}, {"id": 84, "category": "Soft Cocktail (سوفت كوكتيل)", "name": "بينا كولادا", "oldPrice": 110.0, "price": 110.0, "note": ""}, {"id": 85, "category": "Soft Cocktail (سوفت كوكتيل)", "name": "بينك ليمون", "oldPrice": 90.0, "price": 90.0, "note": ""}, {"id": 86, "category": "Extras (إضافات)", "name": "إسبريسو", "oldPrice": 25.0, "price": 25.0, "note": ""}, {"id": 87, "category": "Extras (إضافات)", "name": "حليب", "oldPrice": 15.0, "price": 15.0, "note": ""}, {"id": 88, "category": "Extras (إضافات)", "name": "فليفر", "oldPrice": 15.0, "price": 15.0, "note": ""}, {"id": 89, "category": "Extras (إضافات)", "name": "توبينج", "oldPrice": 20.0, "price": 20.0, "note": ""}, {"id": 90, "category": "Extras (إضافات)", "name": "صوص", "oldPrice": 20.0, "price": 20.0, "note": ""}, {"id": 91, "category": "Extras (إضافات)", "name": "ايس كريم", "oldPrice": 15.0, "price": 15.0, "note": ""}, {"id": 92, "category": "Extras (إضافات)", "name": "عسل", "oldPrice": 15.0, "price": 15.0, "note": ""}, {"id": 93, "category": "Extras (إضافات)", "name": "مكسرات", "oldPrice": 25.0, "price": 25.0, "note": ""}];
 
 const ROLES = {
   owner:   { label: "صاحب المكان", color: "#b86f2d" },
@@ -3021,6 +3037,7 @@ function renderTables() {
     const totals = calcOrderTotals(ord);
     const busy = totals.count > 0;
     const checkOut = busy && Boolean(ord && ord.checkPrinted);
+    const pendingReq = (window.pendingBillRequests || []).find(r => r.tableId === t.id);
     const card = document.createElement("div");
     if (t.zone === "void") {
       card.className = "table-card " + (busy ? "void-zone" : "free");
@@ -3050,7 +3067,9 @@ function renderTables() {
       </div>
       <div class="table-meta">${metaText}</div>
       <div class="table-total">${busy ? money(totals.total) : "—"}</div>
+      ${pendingReq ? `<div class="bill-req-tag">🔔 بتطلب الحساب (${pendingReq.paymentMethod === "visa" ? "💳 فيزا" : "💵 كاش"}${pendingReq.tipAmount > 0 ? " + " + money(pendingReq.tipAmount) : ""})</div>` : ""}
     `;
+    if (pendingReq) card.classList.add("has-bill-req");
     card.addEventListener("click", () => {
       if (busy) {
         openTablePreviewModal(t, ord, totals, checkOut);
@@ -4531,11 +4550,21 @@ async function pushStateToCloud(silent = false) {
   }
   try {
     const docRef = cloudDb.collection("cafes").doc(cloudCafeId);
+    const nowTs = Date.now();
     await docRef.set({
-      updatedAt: Date.now(),
+      updatedAt: nowTs,
       updatedBy: currentUser.name,
       payload: JSON.stringify(state)
     });
+    cloudDb.collection("public_state").doc(cloudCafeId).set({
+      cafeName: (state.settings && state.settings.cafeName) || "FAY Cafe",
+      cafeSub: (state.settings && state.settings.cafeSub) || "الإسكندرية",
+      servicePct: Number(state.settings && state.settings.servicePct) || 0,
+      taxPct: Number(state.settings && state.settings.taxPct) || 0,
+      updatedAt: nowTs,
+      tables: state.tables || [],
+      activeOrders: state.activeOrders || {}
+    }).catch(() => {});
     if (!silent) toast("تم رفع البيانات للسحابة بنجاح", "ok");
   } catch (e) {
     setCloudStatus(false, "تعذر الرفع — تحقق من النت أو قواعد Firestore");
@@ -4601,6 +4630,7 @@ async function initCloudSync() {
       setCloudStatus(false, "خطأ اتصال — راجع قواعد Firestore أو النت");
     });
     startRemotePrintListener();
+    startBillRequestsListener();
   } catch (e) {
     setCloudStatus(false, "تعذر تحميل المزامنة (وضع أوفلاين)");
   }
@@ -5365,6 +5395,96 @@ setInterval(() => {
     toast("مرّت 30 دقيقة — أعد تسجيل الدخول", "err");
   }
 }, 15 * 1000);
+
+
+// QR Table Bill Requests (bill.html -> POS)
+window.pendingBillRequests = [];
+let billReqUnsub = null;
+const seenBillReqIds = new Set();
+
+function playBillChime() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [660, 880].forEach((freq, i) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = "sine"; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.08, ctx.currentTime + i * 0.14);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.14 + 0.25);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(ctx.currentTime + i * 0.14); o.stop(ctx.currentTime + i * 0.14 + 0.26);
+    });
+  } catch (e) {}
+}
+
+function ensureBillReqStack() {
+  let el = document.getElementById("billReqStack");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "billReqStack";
+    el.className = "bill-req-stack";
+    document.body.appendChild(el);
+  }
+  return el;
+}
+
+function renderBillReqBanner() {
+  const stack = ensureBillReqStack();
+  const list = window.pendingBillRequests || [];
+  stack.innerHTML = "";
+  list.slice(0, 4).forEach(r => {
+    const payLabel = r.paymentMethod === "visa" ? "💳 فيزا" : "💵 كاش";
+    const card = document.createElement("div");
+    card.className = "bill-req-card";
+    card.innerHTML = `
+      <div class="bill-req-top">
+        <span class="bill-req-title">🔔 ${esc(r.tableName || r.tableId)} بتطلب الحساب</span>
+        <span style="font-size:11px;color:#cde4dd;">${fmtTime(new Date(r.createdAt || Date.now()).toISOString())}</span>
+      </div>
+      <div class="bill-req-meta">
+        الطريقة: <strong>${payLabel}</strong> • الإجمالي: <strong>${money(r.grandTotal || r.orderTotal || 0)}</strong>
+        ${r.tipAmount > 0 ? `<br>✨ إكرامية: <strong>${money(r.tipAmount)}</strong> (الحساب: ${money(r.orderTotal || 0)})` : ""}
+      </div>
+      ${r.note ? `<div class="bill-req-note">📝 ${esc(r.note)}</div>` : ""}
+      <div class="bill-req-actions">
+        <button type="button" class="bill-req-open" data-act="open">فتح الترابيزة</button>
+        <button type="button" class="bill-req-done" data-act="done">تم ✓</button>
+      </div>
+    `;
+    card.querySelector('[data-act="open"]').addEventListener("click", () => {
+      activeTableId = r.tableId;
+      switchView("pos");
+    });
+    card.querySelector('[data-act="done"]').addEventListener("click", () => {
+      if (cloudDb) cloudDb.collection("bill_requests").doc(r.id).update({ status: "done", handledAt: Date.now(), handledBy: (currentUser && currentUser.name) || "كاشير" }).catch(() => {});
+    });
+    stack.appendChild(card);
+  });
+}
+
+function startBillRequestsListener() {
+  if (!cloudDb) return;
+  if (billReqUnsub) { try { billReqUnsub(); } catch (e) {} billReqUnsub = null; }
+  billReqUnsub = cloudDb.collection("bill_requests").where("status", "==", "pending").onSnapshot(snap => {
+    const arr = [];
+    let hasNew = false;
+    snap.forEach(doc => {
+      const d = doc.data() || {};
+      if ((d.cafeId || "fay_cafe_main") !== cloudCafeId) return;
+      arr.push({ id: doc.id, ...d });
+      if (!seenBillReqIds.has(doc.id)) { seenBillReqIds.add(doc.id); hasNew = true; }
+    });
+    arr.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    window.pendingBillRequests = arr;
+    if (hasNew && arr.length) {
+      playBillChime();
+      const first = arr[0];
+      toast(`🔔 ${first.tableName || first.tableId} بتطلب الحساب (${first.paymentMethod === "visa" ? "فيزا" : "كاش"})`, "ok");
+    }
+    renderBillReqBanner();
+    try { renderTables(); } catch (e) {}
+  }, () => {});
+}
 
 /* Init */
 renderTopbar();

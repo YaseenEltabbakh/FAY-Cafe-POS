@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>طباعة QR الترابيزات — FAY Cafe</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{
+  font-family:'Cairo',system-ui,sans-serif;
+  background:#eef2f1;
+  color:#0f201d;
+  padding:20px;
+}
+.toolbar{
+  max-width:960px;
+  margin:0 auto 18px;
+  background:#022c22;
+  color:#fff;
+  padding:14px 18px;
+  border-radius:14px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+}
+.toolbar h1{font-size:17px;font-weight:900;}
+.toolbar p{font-size:12.5px;color:#cde4dd;}
+.toolbar-actions{display:flex;gap:8px;align-items:center;}
+.btn{
+  border:none;
+  border-radius:10px;
+  padding:9px 16px;
+  font-family:inherit;
+  font-size:13.5px;
+  font-weight:800;
+  cursor:pointer;
+}
+.btn-gold{background:#c8a24a;color:#022c22;}
+.btn-ghost{background:rgba(255,255,255,.14);color:#fff;}
+.grid{
+  max-width:960px;
+  margin:0 auto;
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:18px;
+}
+.qr-card{
+  background:#fff;
+  border:2px dashed #9fb8b3;
+  border-radius:18px;
+  padding:20px 16px;
+  text-align:center;
+  page-break-inside:avoid;
+  break-inside:avoid;
+}
+.card-inner{
+  border:2px solid #064e3b;
+  border-radius:14px;
+  padding:16px 12px;
+}
+.brand{
+  font-size:22px;
+  font-weight:900;
+  color:#022c22;
+  letter-spacing:.5px;
+}
+.brand-sub{
+  font-size:11.5px;
+  color:#4f6662;
+  margin-bottom:10px;
+}
+.table-badge{
+  display:inline-block;
+  background:#064e3b;
+  color:#fff;
+  font-size:18px;
+  font-weight:900;
+  padding:4px 20px;
+  border-radius:999px;
+  border:2px solid #c8a24a;
+  margin-bottom:12px;
+}
+.qr-box{
+  display:flex;
+  justify-content:center;
+  margin:4px 0 10px;
+}
+.qr-box img{
+  width:180px;
+  height:180px;
+  border:1px solid #d5dfdd;
+  border-radius:10px;
+  padding:6px;
+  background:#fff;
+}
+.hint{
+  font-size:13px;
+  font-weight:800;
+  color:#064e3b;
+  line-height:1.6;
+}
+.hint-sub{
+  font-size:11.5px;
+  color:#4f6662;
+  margin-top:2px;
+}
+.url-txt{
+  font-size:10px;
+  color:#7a908c;
+  direction:ltr;
+  margin-top:8px;
+  word-break:break-all;
+}
+@media print{
+  body{background:#fff;padding:0;}
+  .toolbar{display:none;}
+  .grid{
+    max-width:none;
+    gap:12px;
+    padding:8mm;
+  }
+  .qr-card{
+    border:1.5px dashed #888;
+    padding:12px;
+  }
+  .qr-box img{
+    width:155px;
+    height:155px;
+  }
+}
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <div>
+    <h1>🖨️ كروت QR الترابيزات — FAY Cafe</h1>
+    <p>كل كارت بيفتح فاتورة الترابيزة مباشرة (كاش / فيزا + إكرامية + إشعار لحظي للكاشير)</p>
+  </div>
+  <div class="toolbar-actions">
+    <button class="btn btn-gold" onclick="window.print()">طباعة الكروت (A4)</button>
+    <button class="btn btn-ghost" onclick="window.close()">إغلاق</button>
+  </div>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<script>
+const BASE_URL = "https://yaseeneltabbakh.github.io/FAY-Cafe-POS/bill.html";
+const TABLES = [
+  ...Array.from({ length: 8 }, (_, i) => ({ id: "t" + (i + 1), ar: "ترابيزة " + (i + 1), en: "Table " + (i + 1) })),
+  ...Array.from({ length: 3 }, (_, i) => ({ id: "bar" + (i + 1), ar: "بار " + (i + 1), en: "Bar " + (i + 1) })),
+  ...Array.from({ length: 5 }, (_, i) => ({ id: "out" + (i + 1), ar: "أوت دور " + (i + 1), en: "Out " + (i + 1) }))
+];
+
+const grid = document.getElementById("grid");
+TABLES.forEach(t => {
+  const url = `${BASE_URL}?t=${encodeURIComponent(t.id)}`;
+  const qr = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=6&data=${encodeURIComponent(url)}`;
+  const card = document.createElement("div");
+  card.className = "qr-card";
+  card.innerHTML = `
+    <div class="card-inner">
+      <div class="brand">FAY Cafe</div>
+      <div class="brand-sub">امسح الكود لتشوف فاتورتك</div>
+      <div class="table-badge">${t.ar} • ${t.en}</div>
+      <div class="qr-box"><img src="${qr}" alt="${t.en} QR"></div>
+      <div class="hint">شوف حسابك واطلب الدفع</div>
+      <div class="hint-sub">💵 كاش أو 💳 فيزا • مع إمكانية إضافة إكرامية</div>
+      <div class="url-txt">${url}</div>
+    </div>
+  `;
+  grid.appendChild(card);
+});
+</script>
+</body>
+</html>
