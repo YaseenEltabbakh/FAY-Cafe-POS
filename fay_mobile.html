@@ -1619,7 +1619,10 @@ function renderLive() {
   document.getElementById("mShiftBox").innerHTML = sh
     ? `<div style="font-weight:800;color:var(--ink);margin-bottom:4px;">${esc(fmtShiftLabel(sh))}</div>
        <div style="font-size:12px;">بداية: <span dir="ltr" style="display:inline-block;">${fmtTime(sh.openedAt)}</span> • فتحه: <strong>${esc(sh.openedBy || "-")}</strong> • عهدة: <strong>${money(sh.openingCash || 0)}</strong></div>` +
-      (isOwnerLive ? `<button class="btn btn-ghost" id="mToggleCurShiftBtn" style="margin-top:8px;padding:7px 12px;font-size:12px;border:1px solid var(--border);width:auto;">🔄 تغيير إلى ${fmtShiftOrd(currentUser.role === "owner" ? nextShiftTypeCycleMob(sh.type) : (sh.type === "صباحي" ? "مسائي" : "صباحي"))}</button>` : "")
+      `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">` +
+      (isOwnerLive ? `<button class="btn btn-ghost" id="mToggleCurShiftBtn" style="padding:7px 12px;font-size:12px;border:1px solid var(--border);width:auto;">🔄 تغيير إلى ${fmtShiftOrd(currentUser.role === "owner" ? nextShiftTypeCycleMob(sh.type) : (sh.type === "صباحي" ? "مسائي" : "صباحي"))}</button>` : "") +
+      ((currentUser && (currentUser.role === "owner" || canManageSh)) ? `<button class="btn btn-ghost" id="mEditOpeningCashBtn" style="padding:7px 12px;font-size:12px;border:1px solid var(--border);width:auto;">✏️ تعديل العهدة</button>` : "") +
+      `</div>`
     : `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
          <span>لا يوجد شفت مفتوح</span>
          ${canManageSh ? `<button class="btn btn-green" id="mOpenShiftBtn" style="padding:8px 14px;font-size:12.5px;width:auto;">▶️ فتح شفت جديد</button>` : ""}
@@ -1674,6 +1677,22 @@ function renderLive() {
       });
       saveState(); closeSheet(); renderLive();
       toast(`تم فتح ${fmtShiftOrd(chosenType)} بنجاح ✅`);
+    });
+  });
+  const mEdCash = document.getElementById("mEditOpeningCashBtn");
+  if (mEdCash) mEdCash.addEventListener("click", () => {
+    if (!sh || !currentUser || (currentUser.role !== "owner" && !hasPerm("manage_shift"))) return;
+    openSheet("تعديل عهدة بداية الدرج", `
+      <div>
+        <label style="font-size:12px;font-weight:700;">العهدة الحالية لـ ${esc(fmtShiftOrd(sh.type))} (ج.م)</label>
+        <input id="mEditOpeningCashInp" type="number" min="0" step="0.5" value="${Number(sh.openingCash || 0)}" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:10px;margin-top:4px;">
+      </div>
+    `, `<button class="btn btn-ghost" onclick="closeSheet()">إلغاء</button><button class="btn btn-green" id="mSaveEditOpeningCash">💾 حفظ العهدة</button>`);
+    document.getElementById("mSaveEditOpeningCash").addEventListener("click", () => {
+      const v = Math.max(0, Number(document.getElementById("mEditOpeningCashInp").value) || 0);
+      sh.openingCash = v;
+      saveState(); closeSheet(); renderLive();
+      toast(`تم تعديل العهدة إلى ${money(v)} ✅`);
     });
   });
   const mTogCur = document.getElementById("mToggleCurShiftBtn");

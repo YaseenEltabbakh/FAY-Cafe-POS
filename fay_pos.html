@@ -895,6 +895,7 @@ table.data-table tr:hover td { background: #f0f7f7; }
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn btn-primary" id="btnOpenShift">▶️ فتح شفت جديد</button>
           <button class="btn btn-ghost" id="btnToggleShiftType" style="border:1px solid var(--border);display:none;">🔄 تغيير نوع الشفت</button>
+          <button class="btn btn-ghost" id="btnEditOpeningCash" style="border:1px solid var(--border);display:none;">✏️ تعديل العهدة</button>
           <button class="btn btn-red" id="btnCloseShift">⏹️ تقفيل الشفت الحالي</button>
         </div>
       </div>
@@ -3204,6 +3205,11 @@ function renderShifts() {
     togBtn.style.display = showTog ? "" : "none";
     if (showTog) togBtn.textContent = `🔄 تغيير إلى ${fmtShiftOrd(nextShiftTypeCycle(shift.type))}`;
   }
+  const edCashBtn = document.getElementById("btnEditOpeningCash");
+  if (edCashBtn) {
+    const canEdCash = Boolean(shift && currentUser && (currentUser.role === "owner" || hasPerm("manage_shift")));
+    edCashBtn.style.display = canEdCash ? "" : "none";
+  }
 
   const st = calcShiftStats(shift);
   const canSeeExpected = hasPerm("view_reports");
@@ -3391,6 +3397,28 @@ document.getElementById("btnOpenShift").addEventListener("click", () => {
   });
 });
 
+
+const _edCashBtn = document.getElementById("btnEditOpeningCash");
+if (_edCashBtn) _edCashBtn.addEventListener("click", () => {
+  const shift = getCurrentShift();
+  if (!shift) return toast("لا يوجد شفت مفتوح", "err");
+  if (!currentUser || (currentUser.role !== "owner" && !hasPerm("manage_shift"))) return toast("غير مسموح بتعديل العهدة", "err");
+  openModal("تعديل عهدة بداية الدرج", `
+    <div class="field">
+      <label>العهدة الحالية لـ ${esc(fmtShiftOrd(shift.type))} (ج.م)</label>
+      <input type="number" id="editOpeningCashInp" value="${Number(shift.openingCash || 0)}" min="0" step="0.5">
+    </div>
+  `, `
+    <button class="btn btn-ghost" onclick="closeModal()">إلغاء</button>
+    <button class="btn btn-green" id="saveEditOpeningCashBtn">💾 حفظ العهدة</button>
+  `, "narrow");
+  document.getElementById("saveEditOpeningCashBtn").addEventListener("click", () => {
+    const v = Math.max(0, Number(document.getElementById("editOpeningCashInp").value) || 0);
+    shift.openingCash = v;
+    saveState(); renderShifts(); closeModal();
+    toast(`تم تعديل العهدة إلى ${money(v)} ✅`, "ok");
+  });
+});
 
 document.getElementById("btnToggleShiftType").addEventListener("click", () => {
   if (!currentUser || currentUser.role !== "owner") return toast("متاح لصاحب المكان فقط", "err");
